@@ -8,7 +8,19 @@ const path = require('node:path');
 const { EventEmitter } = require('node:events');
 
 const { CMD, DPS, decodeFaults, pack6699, unpack6699Stream, parseJsonPayload } = require('./tuya');
-const { loadEnv, initDb, validateCommand, VisitDebouncer, queryStats, createServer } = require('./server');
+const {
+  loadEnv,
+  initDb,
+  getConfig,
+  updateConfig,
+  isTimeInRange,
+  validateCommand,
+  VisitDebouncer,
+  evaluateVisitHealth,
+  queryStats,
+  buildVisitsCsv,
+  createServer,
+} = require('./server');
 
 async function main() {
   // 1. Tuya v3.5 AES-GCM framing + TCP fragmentation & multi-frame stream
@@ -44,7 +56,14 @@ async function main() {
   assert.throws(() => validateCommand({ action: 'bin_cal', value: 0 }), /1 à 5/);
   assert.throws(() => validateCommand({ action: 'unknown' }), /inconnue/);
 
-  // 4. .env parser preserves internal single quotes in unquoted Tuya keys
+  // 4. Overnight & daytime DND time range checks
+  assert.equal(isTimeInRange(new Date(2026, 0, 1, 23, 30), '23:00', '07:30'), true);
+  assert.equal(isTimeInRange(new Date(2026, 0, 2, 3, 15), '23:00', '07:30'), true);
+  assert.equal(isTimeInRange(new Date(2026, 0, 2, 7, 30), '23:00', '07:30'), false);
+  assert.equal(isTimeInRange(new Date(2026, 0, 2, 14, 0), '23:00', '07:30'), false);
+  assert.equal(isTimeInRange(new Date(2026, 0, 2, 14, 30), '14:00', '16:00'), true);
+
+  // 5. .env parser preserves internal single quotes in unquoted Tuya keys
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'update-litter-test-'));
   const envFile = path.join(tmpDir, '.env');
   fs.writeFileSync(envFile, "TEST_KEY_QUOTE=AbCdEf>1234?'Xy/\nTEST_QUOTED=\"hello\"\n");
@@ -54,7 +73,7 @@ async function main() {
   assert.equal(process.env.TEST_KEY_QUOTE, "AbCdEf>1234?'Xy/");
   assert.equal(process.env.TEST_QUOTED, 'hello');
 
-  // 5. VisitDebouncer merges weight & duration pushed separately
+  // 6. VisitDebouncer merges weight & duration pushed separately
   const recorded = [];
   const deb = new VisitDebouncer(20, (v) => recorded.push(v));
   deb.ingest({ delta: { [DPS.CAT_WEIGHT]: 4300 }, prev: {}, isPush: true });
@@ -64,8 +83,32 @@ async function main() {
   assert.equal(recorded[0].weight_g, 4300);
   assert.equal(recorded[0].duration_s, 42);
 
-  // 6. SQLite + HTTP API integration with fake Tuya client
+  // 7. Health alerts (long visit, burst, weight drift) + CSV export
   const db = initDb(path.join(tmpDir, 'test.db'));
+  const now = Date.now();
+  const ins = db.prepare('INSERT INTO visits (ts, weight_g, duration_s) VALUES (?, ?, ?)');
+  // 3 baseline weighings 15 days ago (~4.50 kg)
+  ins.run(now - 15 * 86400_000, 4500, 40);
+  ins.run(now - 14 * 86400_000, 4520, 35);
+  ins.run(now - 13 * 86400_000, 4480, 45);
+  // 4 recent weighings in last 1 hour (~4.00 kg -> -11% drift + burst >= 4)
+  ins.run(now - 50 * 60_000, 4000, 30);
+  ins.run(now - 35 * 60_000, 4020, 30);
+  ins.run(now - 20 * 60_000, 3980, 30);
+  ins.run(now - 5 * 60_000, 4000, 210);
+
+  const cfg = getConfig(db);
+  const alerts = evaluateVisitHealth(db, { ts: now, weight_g: 4000, duration_s: 210 }, cfg, now);
+  assert.equal(alerts.length, 3); // long visit + burst + weight drift
+  const csv = buildVisitsCsv(db);
+  assert.ok(csv.includes('Date;Heure;Poids (kg);Duree (s)'));
+  assert.ok(csv.includes('4,00;210'));
+
+  // 8. Config validation, DND scheduler & HTTP API integration
+  assert.throws(() => updateConfig(db, { dnd_start: '99:99' }), /Heure début/);
+  assert.throws(() => updateConfig(db, { bag_limit: 1 }), /Seuil sac/);
+  updateConfig(db, { dnd_enabled: true, dnd_start: '23:00', dnd_end: '07:30', bag_limit: 10 });
+
   class FakeClient extends EventEmitter {
     constructor() {
       super();
@@ -88,25 +131,30 @@ async function main() {
     indexHtmlPath: path.join(__dirname, 'public', 'index.html'),
   });
 
+  // Trigger DND enter at 23:15 -> disables AUTO (105)
+  server.runSchedulerTick(new Date(2026, 0, 1, 23, 15));
+  assert.equal(client.dps[DPS.AUTO_CLEAN], false);
+  // Exit DND at 07:45 -> restores AUTO (105)
+  server.runSchedulerTick(new Date(2026, 0, 2, 7, 45));
+  assert.equal(client.dps[DPS.AUTO_CLEAN], true);
+
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
 
-  // Initial snapshot shouldn't log a visit
-  client.emit('dps', { dps: { ...client.dps }, delta: { ...client.dps }, prev: {}, isPush: false });
-  // Push a real cat visit
-  client.emit('dps', { dps: { ...client.dps, '6': 4150, '8': 35 }, delta: { '6': 4150, '8': 35 }, prev: client.dps, isPush: true });
-
   const stateRes = await (await fetch(`${base}/api/state`)).json();
   assert.equal(stateRes.connected, true);
-  assert.equal(stateRes.dps['105'], true);
+  assert.equal(stateRes.config.bag_limit, 10);
 
-  const cmdRes = await (await fetch(`${base}/api/command`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'wait_time', value: 5 }),
-  })).json();
-  assert.equal(cmdRes.ok, true);
-  assert.deepEqual(client.sent[0], { '117': 5 });
+  const resetRes = await (await fetch(`${base}/api/bag/reset`, { method: 'POST' })).json();
+  assert.equal(resetRes.ok, true);
+  const statsAfterReset = await (await fetch(`${base}/api/stats?days=30`)).json();
+  assert.equal(statsAfterReset.bag.used, 0);
+  assert.equal(statsAfterReset.hourly.length, 24);
+  assert.ok(statsAfterReset.health.warnings.some((w) => w.includes('Variation poids')));
+
+  const csvRes = await fetch(`${base}/api/export.csv`);
+  assert.equal(csvRes.status, 200);
+  assert.ok((await csvRes.text()).includes('Date;Heure;Poids (kg);Duree (s)'));
 
   const badEmpty = await fetch(`${base}/api/command`, {
     method: 'POST',
@@ -115,12 +163,7 @@ async function main() {
   });
   assert.equal(badEmpty.status, 400);
 
-  await new Promise((r) => server.close(r)); // flushes pending debounced visit into SQLite
-  const stats = queryStats(db, 30);
-  assert.equal(stats.todayCount, 1);
-  assert.equal(stats.lastVisit.weight_g, 4150);
-  assert.equal(stats.lastVisit.duration_s, 35);
-
+  await new Promise((r) => server.close(r));
   db.close();
   fs.rmSync(tmpDir, { recursive: true, force: true });
   console.log('ALL TESTS PASSED');

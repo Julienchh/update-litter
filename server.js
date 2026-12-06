@@ -22,6 +22,19 @@ function loadEnv(filePath) {
   }
 }
 
+const DEFAULT_CONFIG = {
+  dnd_enabled: false,
+  dnd_start: '23:00',
+  dnd_end: '07:30',
+  dnd_clean_morning: true,
+  bag_limit: 15,
+  bag_reset_ts: 0,
+  health_alerts: true,
+  alert_no_visit_h: 24,
+  alert_burst_count: 4,
+  alert_long_visit_s: 180,
+};
+
 function initDb(dbPath) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
@@ -41,8 +54,86 @@ function initDb(dbPath) {
       detail TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts);
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
   `);
   return db;
+}
+
+function getSetting(db, key, fallback) {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+  if (!row) return fallback;
+  try { return JSON.parse(row.value); } catch { return row.value; }
+}
+
+function setSetting(db, key, value) {
+  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+    .run(key, JSON.stringify(value));
+}
+
+function getConfig(db) {
+  const cfg = { ...DEFAULT_CONFIG };
+  for (const key of Object.keys(DEFAULT_CONFIG)) {
+    const v = getSetting(db, key, undefined);
+    if (v !== undefined) cfg[key] = v;
+  }
+  return cfg;
+}
+
+const HHMM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+function updateConfig(db, patch) {
+  if (!patch || typeof patch !== 'object') throw new Error('Configuration invalide');
+  const next = getConfig(db);
+  if ('dnd_enabled' in patch) next.dnd_enabled = Boolean(patch.dnd_enabled);
+  if ('dnd_clean_morning' in patch) next.dnd_clean_morning = Boolean(patch.dnd_clean_morning);
+  if ('health_alerts' in patch) next.health_alerts = Boolean(patch.health_alerts);
+  if ('dnd_start' in patch) {
+    if (typeof patch.dnd_start !== 'string' || !HHMM_RE.test(patch.dnd_start)) throw new Error('Heure début invalide (HH:MM)');
+    next.dnd_start = patch.dnd_start;
+  }
+  if ('dnd_end' in patch) {
+    if (typeof patch.dnd_end !== 'string' || !HHMM_RE.test(patch.dnd_end)) throw new Error('Heure fin invalide (HH:MM)');
+    next.dnd_end = patch.dnd_end;
+  }
+  if ('bag_limit' in patch) {
+    const n = Number(patch.bag_limit);
+    if (!Number.isInteger(n) || n < 3 || n > 100) throw new Error('Seuil sac : 3 à 100 passages');
+    next.bag_limit = n;
+  }
+  if ('alert_no_visit_h' in patch) {
+    const n = Number(patch.alert_no_visit_h);
+    if (!Number.isInteger(n) || n < 6 || n > 72) throw new Error('Seuil absence : 6 à 72 h');
+    next.alert_no_visit_h = n;
+  }
+  if ('alert_burst_count' in patch) {
+    const n = Number(patch.alert_burst_count);
+    if (!Number.isInteger(n) || n < 2 || n > 15) throw new Error('Seuil passages rapprochés : 2 à 15');
+    next.alert_burst_count = n;
+  }
+  if ('alert_long_visit_s' in patch) {
+    const n = Number(patch.alert_long_visit_s);
+    if (!Number.isInteger(n) || n < 60 || n > 900) throw new Error('Seuil durée : 60 à 900 s');
+    next.alert_long_visit_s = n;
+  }
+  for (const key of Object.keys(DEFAULT_CONFIG)) {
+    setSetting(db, key, next[key]);
+  }
+  return next;
+}
+
+function isTimeInRange(nowDate, startHHMM, endHHMM) {
+  const toMin = (s) => {
+    const [h, m] = s.split(':').map(Number);
+    return h * 60 + m;
+  };
+  const cur = nowDate.getHours() * 60 + nowDate.getMinutes();
+  const s = toMin(startHHMM);
+  const e = toMin(endHHMM);
+  if (s === e) return false;
+  return s < e ? (cur >= s && cur < e) : (cur >= s || cur < e);
 }
 
 const FAULT_LABELS_FR = {
@@ -118,7 +209,6 @@ class VisitDebouncer {
       Object.prototype.hasOwnProperty.call(delta, DPS.VISITS_TODAY) &&
       Number(delta[DPS.VISITS_TODAY]) > Number(prev[DPS.VISITS_TODAY] || 0);
 
-    // Only treat as a new visit on live pushes or when the daily counter actually incremented.
     if (!isPush && !countIncreased) return;
     if (!hasWeight && !hasDur && !countIncreased) return;
 
@@ -156,9 +246,61 @@ async function sendTelegram(cfg, text) {
   return { sent: true };
 }
 
-function queryStats(db, days) {
+function evaluateVisitHealth(db, visit, cfg, now = Date.now()) {
+  const alerts = [];
+  if (!cfg.health_alerts) return alerts;
+
+  // 1. Abnormally long visit
+  if (visit.duration_s && visit.duration_s >= cfg.alert_long_visit_s) {
+    const mins = Math.floor(visit.duration_s / 60);
+    const secs = visit.duration_s % 60;
+    alerts.push({
+      key: null,
+      text: `Santé Update : passage long (${mins}m ${String(secs).padStart(2, '0')}s) — à surveiller.`,
+    });
+  }
+
+  // 2. Frequent visits burst (>= N visits in last 2 hours)
+  const twoHoursAgo = now - 2 * 3600_000;
+  const recentCount = db.prepare('SELECT COUNT(*) AS n FROM visits WHERE ts >= ?').get(twoHoursAgo).n;
+  const lastBurstAlert = getSetting(db, 'last_burst_alert_ts', 0);
+  if (recentCount >= cfg.alert_burst_count && now - lastBurstAlert > 4 * 3600_000) {
+    setSetting(db, 'last_burst_alert_ts', now);
+    alerts.push({
+      key: 'burst',
+      text: `Santé Update : ${recentCount} passages en moins de 2 h — possible gêne urinaire ou digestive.`,
+    });
+  }
+
+  // 3. Rolling weight drift (7d avg vs prior 30d avg, >= 3 weighings in each window, >= 5% delta)
+  const sevenDaysAgo = now - 7 * 86400_000;
+  const thirtySevenDaysAgo = now - 37 * 86400_000;
+  const w7 = db
+    .prepare('SELECT COUNT(*) AS n, AVG(weight_g) AS avg FROM visits WHERE weight_g > 0 AND ts >= ?')
+    .get(sevenDaysAgo);
+  const wPrev = db
+    .prepare('SELECT COUNT(*) AS n, AVG(weight_g) AS avg FROM visits WHERE weight_g > 0 AND ts >= ? AND ts < ?')
+    .get(thirtySevenDaysAgo, sevenDaysAgo);
+  const lastWeightAlert = getSetting(db, 'last_weight_alert_ts', 0);
+  if (w7.n >= 3 && wPrev.n >= 3 && wPrev.avg > 0 && now - lastWeightAlert > 7 * 86400_000) {
+    const deltaPct = ((w7.avg - wPrev.avg) / wPrev.avg) * 100;
+    if (Math.abs(deltaPct) >= 5) {
+      setSetting(db, 'last_weight_alert_ts', now);
+      const sign = deltaPct > 0 ? '+' : '';
+      alerts.push({
+        key: 'weight',
+        text: `Santé Update : variation de poids (${(w7.avg / 1000).toFixed(2)} kg sur 7 j vs ${(wPrev.avg / 1000).toFixed(2)} kg avant, ${sign}${deltaPct.toFixed(1)} %).`,
+      });
+    }
+  }
+
+  return alerts;
+}
+
+function queryStats(db, days, now = Date.now()) {
   const safeDays = Math.max(1, Math.min(365, Number(days) || 30));
-  const since = Date.now() - safeDays * 86400_000;
+  const since = now - safeDays * 86400_000;
+  const cfg = getConfig(db);
 
   const visits = db
     .prepare('SELECT id, ts, weight_g, duration_s FROM visits WHERE ts >= ? ORDER BY ts DESC LIMIT 500')
@@ -168,17 +310,108 @@ function queryStats(db, days) {
     .prepare('SELECT id, ts, weight_g, duration_s FROM visits ORDER BY ts DESC LIMIT 1')
     .get() || null;
 
-  const startOfToday = new Date();
+  const startOfToday = new Date(now);
   startOfToday.setHours(0, 0, 0, 0);
   const todayCount = db
     .prepare('SELECT COUNT(*) AS n FROM visits WHERE ts >= ?')
     .get(startOfToday.getTime()).n;
 
+  // Hourly distribution (0..23) over selected window
+  const hourly = new Array(24).fill(0);
+  let durSum = 0;
+  let durCount = 0;
+  for (const v of visits) {
+    hourly[new Date(v.ts).getHours()]++;
+    if (v.duration_s > 0) {
+      durSum += v.duration_s;
+      durCount++;
+    }
+  }
+
+  // Rolling 7d vs prior 30d weight averages
+  const sevenDaysAgo = now - 7 * 86400_000;
+  const thirtySevenDaysAgo = now - 37 * 86400_000;
+  const w7 = db
+    .prepare('SELECT COUNT(*) AS n, AVG(weight_g) AS avg FROM visits WHERE weight_g > 0 AND ts >= ?')
+    .get(sevenDaysAgo);
+  const wPrev = db
+    .prepare('SELECT COUNT(*) AS n, AVG(weight_g) AS avg FROM visits WHERE weight_g > 0 AND ts >= ? AND ts < ?')
+    .get(thirtySevenDaysAgo, sevenDaysAgo);
+  const avgWeight7d = w7.n > 0 ? Math.round(w7.avg) : null;
+  const weightDeltaPct =
+    w7.n >= 3 && wPrev.n >= 3 && wPrev.avg > 0
+      ? Number((((w7.avg - wPrev.avg) / wPrev.avg) * 100).toFixed(1))
+      : null;
+
+  // Average visits per day over the last 14 days (or since first visit if newer)
+  const firstVisit = db.prepare('SELECT MIN(ts) AS ts FROM visits').get();
+  const fourteenDaysAgo = now - 14 * 86400_000;
+  const v14 = db.prepare('SELECT COUNT(*) AS n FROM visits WHERE ts >= ?').get(fourteenDaysAgo).n;
+  const activeDays = firstVisit && firstVisit.ts
+    ? Math.max(1, Math.min(14, (now - firstVisit.ts) / 86400_000))
+    : 1;
+  const avgPerDay = v14 > 0 ? Number((v14 / activeDays).toFixed(1)) : 0;
+
+  // Bag usage counter
+  const bagUsed = db.prepare('SELECT COUNT(*) AS n FROM visits WHERE ts >= ?').get(cfg.bag_reset_ts || 0).n;
+  const remaining = Math.max(0, cfg.bag_limit - bagUsed);
+  const estDaysLeft = avgPerDay > 0 ? Number((remaining / avgPerDay).toFixed(1)) : null;
+
+  // Health summary for UI
+  const warnings = [];
+  if (lastVisit && cfg.health_alerts) {
+    const hoursSince = (now - lastVisit.ts) / 3600_000;
+    if (hoursSince >= cfg.alert_no_visit_h) {
+      warnings.push(`Aucun passage depuis ${Math.floor(hoursSince)} h`);
+    }
+  }
+  if (weightDeltaPct !== null && Math.abs(weightDeltaPct) >= 5) {
+    warnings.push(`Variation poids ${weightDeltaPct > 0 ? '+' : ''}${weightDeltaPct} % sur 7 j`);
+  }
+
   const events = db
     .prepare('SELECT id, ts, kind, detail FROM events ORDER BY ts DESC LIMIT 30')
     .all();
 
-  return { days: safeDays, todayCount, lastVisit, visits, events };
+  return {
+    days: safeDays,
+    todayCount,
+    lastVisit,
+    avgWeight7d,
+    weightDeltaPct,
+    avgPerDay,
+    avgDurationS: durCount > 0 ? Math.round(durSum / durCount) : null,
+    hourly,
+    bag: {
+      used: bagUsed,
+      limit: cfg.bag_limit,
+      pct: Math.min(100, Math.round((bagUsed / cfg.bag_limit) * 100)),
+      estDaysLeft,
+      resetTs: cfg.bag_reset_ts || null,
+    },
+    health: {
+      status: warnings.length ? 'watch' : 'ok',
+      warnings,
+    },
+    visits,
+    events,
+  };
+}
+
+function buildVisitsCsv(db) {
+  const rows = db
+    .prepare('SELECT ts, weight_g, duration_s FROM visits ORDER BY ts DESC LIMIT 5000')
+    .all();
+  const lines = ['Date;Heure;Poids (kg);Duree (s)'];
+  for (const r of rows) {
+    const d = new Date(r.ts);
+    const date = d.toLocaleDateString('fr-FR');
+    const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const kg = r.weight_g ? (r.weight_g / 1000).toFixed(2).replace('.', ',') : '';
+    const dur = r.duration_s != null ? String(r.duration_s) : '';
+    lines.push(`${date};${time};${kg};${dur}`);
+  }
+  return '\uFEFF' + lines.join('\r\n') + '\r\n';
 }
 
 const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
@@ -256,7 +489,9 @@ function createServer({ client, db, telegram, indexHtmlPath }) {
     lastSeen: client.lastSeen,
     dps: client.dps,
     faults: decodeFaults(client.dps[DPS.FAULT]),
+    dndActive: Boolean(getSetting(db, 'dnd_active', false)),
     telegramConfigured: Boolean(telegram.token && telegram.chatId),
+    config: getConfig(db),
   });
 
   const broadcast = (event, payload) => {
@@ -275,11 +510,92 @@ function createServer({ client, db, telegram, indexHtmlPath }) {
     const kg = visit.weight_g ? `${(visit.weight_g / 1000).toFixed(2)} kg` : 'poids n/a';
     const dur = visit.duration_s ? `${visit.duration_s} s` : 'durée n/a';
     logEvent('visit', `${kg} • ${dur}`);
-    broadcast('visit', visit);
+
+    const cfg = getConfig(db);
+    if (getSetting(db, 'dnd_active', false)) {
+      setSetting(db, 'dnd_visits_during', Number(getSetting(db, 'dnd_visits_during', 0)) + 1);
+    }
+
     if (telegram.notifyVisits) {
       notify(`Update est passé à la litière : ${kg} (${dur})`);
     }
+
+    // Health checks
+    for (const alert of evaluateVisitHealth(db, visit, cfg)) {
+      logEvent('health', alert.text);
+      notify(alert.text);
+    }
+
+    // Bag limit reminder (alert once per bag fill)
+    const bagUsed = db.prepare('SELECT COUNT(*) AS n FROM visits WHERE ts >= ?').get(cfg.bag_reset_ts || 0).n;
+    const lastBagAlert = getSetting(db, 'last_bag_alert_ts', 0);
+    if (bagUsed >= cfg.bag_limit && lastBagAlert < (cfg.bag_reset_ts || 1)) {
+      setSetting(db, 'last_bag_alert_ts', Date.now());
+      logEvent('bag_full', `${bagUsed}/${cfg.bag_limit} passages`);
+      notify(`Sac poubelle bientôt plein (${bagUsed}/${cfg.bag_limit} passages depuis le dernier changement).`);
+    }
+
+    broadcast('visit', visit);
   });
+
+  // Periodic scheduler (1 min): Mode Nuit (DND) + absence-of-visit health check
+  const runSchedulerTick = (nowDate = new Date()) => {
+    const cfg = getConfig(db);
+    const now = nowDate.getTime();
+
+    // 1. Mode Nuit (DND)
+    const shouldBeDnd = cfg.dnd_enabled && isTimeInRange(nowDate, cfg.dnd_start, cfg.dnd_end);
+    const wasDnd = Boolean(getSetting(db, 'dnd_active', false));
+
+    if (shouldBeDnd && !wasDnd && client.connected) {
+      const prevAuto = Boolean(client.dps[DPS.AUTO_CLEAN]);
+      setSetting(db, 'dnd_prev_auto', prevAuto);
+      setSetting(db, 'dnd_visits_during', 0);
+      setSetting(db, 'dnd_active', true);
+      if (prevAuto) {
+        try { client.setDps({ [DPS.AUTO_CLEAN]: false }); } catch {}
+      }
+      logEvent('dnd', `Mode nuit activé (${cfg.dnd_start}–${cfg.dnd_end})`);
+      broadcast('state', getState());
+    } else if (!shouldBeDnd && wasDnd && client.connected) {
+      const prevAuto = Boolean(getSetting(db, 'dnd_prev_auto', true));
+      const nightVisits = Number(getSetting(db, 'dnd_visits_during', 0));
+      setSetting(db, 'dnd_active', false);
+      setSetting(db, 'dnd_visits_during', 0);
+      if (prevAuto) {
+        try { client.setDps({ [DPS.AUTO_CLEAN]: true }); } catch {}
+      }
+      if (cfg.dnd_clean_morning && nightVisits > 0) {
+        setTimeout(() => {
+          if (client.connected) {
+            try { client.setDps({ [DPS.CLEAN_NOW]: true }); } catch {}
+          }
+        }, 3000);
+        logEvent('dnd', `Fin mode nuit (${nightVisits} passage(s), nettoyage lancé)`);
+      } else {
+        logEvent('dnd', 'Fin mode nuit');
+      }
+      broadcast('state', getState());
+    }
+
+    // 2. Absence of visit health alert (only once at least 1 visit exists in DB)
+    if (cfg.health_alerts) {
+      const last = db.prepare('SELECT ts FROM visits ORDER BY ts DESC LIMIT 1').get();
+      if (last) {
+        const hoursSince = (now - last.ts) / 3600_000;
+        const lastAlert = getSetting(db, 'last_no_visit_alert_ts', 0);
+        if (hoursSince >= cfg.alert_no_visit_h && now - lastAlert > 12 * 3600_000) {
+          setSetting(db, 'last_no_visit_alert_ts', now);
+          const msg = `Santé Update : aucun passage enregistré depuis ${Math.floor(hoursSince)} h.`;
+          logEvent('health', msg);
+          notify(msg);
+        }
+      }
+    }
+  };
+
+  const schedulerTimer = setInterval(() => runSchedulerTick(), 60_000);
+  schedulerTimer.unref();
 
   client.on('connected', (ip) => {
     console.log(`[tuya] Connecté à ${ip}`);
@@ -343,6 +659,32 @@ function createServer({ client, db, telegram, indexHtmlPath }) {
       if (req.method === 'GET' && url.pathname === '/api/stats') {
         return sendJson(200, queryStats(db, url.searchParams.get('days')));
       }
+      if (req.method === 'GET' && url.pathname === '/api/export.csv') {
+        const csv = buildVisitsCsv(db);
+        res.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="update-historique.csv"',
+          'Cache-Control': 'no-store',
+        });
+        return res.end(csv);
+      }
+      if (req.method === 'GET' && url.pathname === '/api/config') {
+        return sendJson(200, getConfig(db));
+      }
+      if (req.method === 'POST' && url.pathname === '/api/config') {
+        const body = await readJsonBody(req);
+        const cfg = updateConfig(db, body);
+        runSchedulerTick();
+        broadcast('state', getState());
+        return sendJson(200, { ok: true, config: cfg });
+      }
+      if (req.method === 'POST' && url.pathname === '/api/bag/reset') {
+        const now = Date.now();
+        setSetting(db, 'bag_reset_ts', now);
+        logEvent('bag_reset', 'Sac poubelle changé');
+        broadcast('visit', { bagReset: true });
+        return sendJson(200, { ok: true, resetTs: now });
+      }
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, {
           'Content-Type': 'text/event-stream',
@@ -369,7 +711,7 @@ function createServer({ client, db, telegram, indexHtmlPath }) {
         return sendJson(200, { ok: true, sent: dps, label });
       }
       if (req.method === 'POST' && url.pathname === '/api/telegram/test') {
-        const r = await sendTelegram(telegram, 'Litière d\'Update : notifications Telegram opérationnelles.');
+        const r = await sendTelegram(telegram, "Litière d'Update : notifications Telegram opérationnelles.");
         if (!r.sent) return sendJson(400, { ok: false, error: 'TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID non configurés' });
         return sendJson(200, { ok: true });
       }
@@ -379,7 +721,10 @@ function createServer({ client, db, telegram, indexHtmlPath }) {
     }
   });
 
+  server.runSchedulerTick = runSchedulerTick;
+
   server.on('close', () => {
+    clearInterval(schedulerTimer);
     visitDebouncer.flush();
     for (const res of sseClients) res.end();
     sseClients.clear();
@@ -429,4 +774,16 @@ if (require.main === module) {
   process.on('SIGTERM', shutdown);
 }
 
-module.exports = { loadEnv, initDb, validateCommand, VisitDebouncer, queryStats, createServer };
+module.exports = {
+  loadEnv,
+  initDb,
+  getConfig,
+  updateConfig,
+  isTimeInRange,
+  validateCommand,
+  VisitDebouncer,
+  evaluateVisitHealth,
+  queryStats,
+  buildVisitsCsv,
+  createServer,
+};

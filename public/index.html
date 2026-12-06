@@ -63,7 +63,6 @@
       line-height: 1.4;
     }
 
-    /* Header */
     header {
       display: flex; align-items: center; justify-content: space-between;
       margin-bottom: 20px; padding: 0 2px;
@@ -71,12 +70,8 @@
     .brand-wrap { display: flex; align-items: center; gap: 11px; }
     .brand-icon { width: 36px; height: 36px; border-radius: 10px; display: block; flex-shrink: 0; }
     .brand { display: flex; flex-direction: column; gap: 1px; }
-    .brand h1 {
-      font-size: 1.35rem; font-weight: 650; letter-spacing: -0.03em; margin: 0;
-    }
-    .brand span {
-      font-size: 0.75rem; color: var(--muted); letter-spacing: 0.01em;
-    }
+    .brand h1 { font-size: 1.35rem; font-weight: 650; letter-spacing: -0.03em; margin: 0; }
+    .brand span { font-size: 0.75rem; color: var(--muted); letter-spacing: 0.01em; }
 
     .status {
       display: inline-flex; align-items: center; gap: 7px;
@@ -89,23 +84,25 @@
     .status.ok .dot { background: var(--ok); }
     .status.busy { color: var(--active); background: var(--active-soft); border-color: transparent; }
     .status.busy .dot { background: var(--active); animation: blink 1.2s ease-in-out infinite; }
+    .status.night { color: var(--muted); background: var(--surface-2); border-color: transparent; }
+    .status.night .dot { background: var(--muted); }
     .status.err { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
     .status.err .dot { background: var(--danger); }
     @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
 
     .alert-bar {
       display: none; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 12px 14px; border-radius: 14px; margin-bottom: 14px;
+      padding: 12px 14px; border-radius: 14px; margin-bottom: 12px;
       background: var(--danger-soft); color: var(--danger);
-      font-size: 0.86rem; font-weight: 500;
+      font-size: 0.85rem; font-weight: 500;
     }
+    .alert-bar.warn { background: var(--active-soft); color: var(--active); }
     .alert-bar.show { display: flex; }
     .alert-bar button {
       background: var(--danger); color: #fff; border: none; border-radius: 10px;
-      padding: 8px 12px; font-size: 0.8rem; font-weight: 600; min-height: 0;
+      padding: 7px 12px; font-size: 0.8rem; font-weight: 600;
     }
 
-    /* Surface blocks */
     .surface {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -124,26 +121,31 @@
       font-size: 0.72rem; font-weight: 600; text-transform: uppercase;
       letter-spacing: 0.08em; color: var(--muted); margin: 0;
     }
+    .link-btn {
+      font-size: 0.76rem; font-weight: 550; color: var(--muted); text-decoration: none;
+      padding: 3px 8px; border-radius: 7px; background: var(--surface-2);
+    }
 
-    /* Metrics strip */
-    .metrics {
-      display: grid; grid-template-columns: repeat(3, 1fr);
-    }
-    .metric {
-      padding: 15px 10px; text-align: center; position: relative;
-    }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .metric { padding: 15px 10px; text-align: center; position: relative; }
     .metric + .metric::before {
       content: ""; position: absolute; left: 0; top: 18%; bottom: 18%;
       width: 1px; background: var(--border);
     }
-    .metric .num {
-      font-size: 1.2rem; font-weight: 650; letter-spacing: -0.02em;
-      font-variant-numeric: tabular-nums;
-    }
+    .metric .num { font-size: 1.2rem; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
     .metric .unit { font-size: 0.78rem; font-weight: 500; color: var(--muted); margin-left: 2px; }
     .metric .lbl { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
 
-    /* Controls */
+    /* Bag bar */
+    .bag-card { padding: 13px 16px; }
+    .bag-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .bag-info strong { font-size: 0.88rem; font-weight: 600; display: block; }
+    .bag-info span { font-size: 0.76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .bar-bg { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: var(--chart); transition: width 0.25s ease; width: 0%; }
+    .bar-fill.warn { background: var(--active); }
+    .bar-fill.full { background: var(--danger); }
+
     button {
       font: inherit; cursor: pointer; border: 1px solid var(--border);
       background: var(--surface); color: var(--text);
@@ -159,48 +161,33 @@
       background: var(--accent); color: var(--accent-fg);
       font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em;
     }
-    .cta-primary.stop {
-      background: var(--danger); color: #FFFFFF;
-    }
+    .cta-primary.stop { background: var(--danger); color: #FFFFFF; }
 
-    .sub-actions {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;
-    }
+    .sub-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
     .pill-btn {
       min-height: 46px; border-radius: 12px; padding: 0 12px;
       background: var(--surface-2); border-color: transparent;
       font-size: 0.86rem; font-weight: 550; color: var(--text);
     }
-    .pill-btn.on {
-      background: var(--ok-soft); color: var(--ok);
-    }
+    .pill-btn.on { background: var(--ok-soft); color: var(--ok); }
 
-    /* Segmented control */
-    .seg {
-      display: inline-flex; background: var(--surface-2); border-radius: 9px; padding: 2px;
-    }
+    .seg { display: inline-flex; background: var(--surface-2); border-radius: 9px; padding: 2px; }
     .seg button {
       border: none; background: transparent; color: var(--muted);
       font-size: 0.74rem; font-weight: 600; padding: 4px 10px; border-radius: 7px;
     }
-    .seg button.sel {
-      background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.08);
-    }
+    .seg button.sel { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
 
-    /* Charts */
-    .chart-box { padding: 14px 14px 10px; }
-    .chart-title {
+    .chart-tabs { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 4px; gap: 8px; }
+    .chart-box { padding: 8px 14px 12px; }
+    .chart-meta {
       display: flex; align-items: baseline; justify-content: space-between;
-      font-size: 0.82rem; font-weight: 600; margin-bottom: 8px;
+      font-size: 0.78rem; color: var(--muted); margin-bottom: 8px; font-variant-numeric: tabular-nums;
     }
-    .chart-title span:last-child { font-size: 0.75rem; font-weight: 500; color: var(--muted); }
-    .chart { width: 100%; height: 120px; display: block; }
-    .chart-div { border-top: 1px solid var(--border); }
-    .empty {
-      text-align: center; color: var(--muted); font-size: 0.82rem; padding: 26px 12px;
-    }
+    .chart-meta strong { color: var(--text); font-weight: 600; }
+    .chart { width: 100%; height: 124px; display: block; }
+    .empty { text-align: center; color: var(--muted); font-size: 0.82rem; padding: 26px 12px; }
 
-    /* Visits list */
     .list { list-style: none; margin: 0; padding: 0; }
     .list li {
       display: flex; align-items: center; justify-content: space-between;
@@ -210,7 +197,6 @@
     .list li:first-child { border-top: none; }
     .list .muted { color: var(--muted); font-size: 0.8rem; }
 
-    /* Grouped settings rows */
     .row {
       display: flex; align-items: center; justify-content: space-between; gap: 14px;
       padding: 13px 16px; border-top: 1px solid var(--border);
@@ -220,6 +206,14 @@
     .row-txt label { display: block; font-size: 0.9rem; font-weight: 500; }
     .row-txt small { display: block; color: var(--muted); font-size: 0.75rem; margin-top: 2px; line-height: 1.35; }
 
+    .time-pair { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .time-pair input[type="time"] {
+      font: 600 0.84rem system-ui, sans-serif; color: var(--text);
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 9px; padding: 6px 8px; width: 86px;
+    }
+    .time-pair span { color: var(--muted); font-size: 0.8rem; }
+
     .stepper {
       display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0;
       background: var(--surface-2); border-radius: 10px; padding: 3px;
@@ -228,10 +222,7 @@
       width: 32px; height: 32px; border: none; border-radius: 7px;
       background: var(--surface); color: var(--text); font-size: 1rem; font-weight: 600;
     }
-    .stepper span {
-      min-width: 42px; text-align: center; font-size: 0.86rem; font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
+    .stepper span { min-width: 42px; text-align: center; font-size: 0.86rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 
     .switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; }
     .switch input { opacity: 0; width: 0; height: 0; }
@@ -272,10 +263,7 @@
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 12px 16px 16px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.74rem;
     }
-    .dp-cell {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
-      padding: 6px 8px; color: var(--muted);
-    }
+    .dp-cell { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; color: var(--muted); }
     .dp-cell b { color: var(--text); font-weight: 600; }
 
     dialog {
@@ -314,10 +302,8 @@
     <span id="statusPill" class="status"><span class="dot"></span><span id="statusText">Connexion</span></span>
   </header>
 
-  <div id="faultBanner" class="alert-bar" role="alert">
-    <span id="faultText"></span>
-  </div>
-
+  <div id="faultBanner" class="alert-bar" role="alert"><span id="faultText"></span></div>
+  <div id="healthBanner" class="alert-bar warn" role="status"><span id="healthText"></span></div>
   <div id="emptyBanner" class="alert-bar" role="status">
     <span>Vidange du sable en cours</span>
     <button onclick="sendCmd('empty', false)">Arrêter</button>
@@ -343,18 +329,21 @@
 
   <!-- Key metrics -->
   <section class="surface metrics" aria-label="Résumé">
-    <div class="metric">
-      <div class="num" id="kpiWeight">—</div>
-      <div class="lbl">Dernier poids</div>
+    <div class="metric"><div class="num" id="kpiWeight">—</div><div class="lbl">Dernier poids</div></div>
+    <div class="metric"><div class="num" id="kpiToday">0</div><div class="lbl">Aujourd'hui</div></div>
+    <div class="metric"><div class="num" id="kpiDur">—</div><div class="lbl">Dernière durée</div></div>
+  </section>
+
+  <!-- Waste bag tracker -->
+  <section class="surface bag-card" aria-label="Suivi du sac poubelle">
+    <div class="bag-top">
+      <div class="bag-info">
+        <strong>Sac poubelle</strong>
+        <span id="bagMeta">0 / 15 passages</span>
+      </div>
+      <button class="btn-subtle" onclick="resetBag()">Sac changé</button>
     </div>
-    <div class="metric">
-      <div class="num" id="kpiToday">0</div>
-      <div class="lbl">Aujourd'hui</div>
-    </div>
-    <div class="metric">
-      <div class="num" id="kpiDur">—</div>
-      <div class="lbl">Dernière durée</div>
-    </div>
+    <div class="bar-bg"><div id="bagFill" class="bar-fill"></div></div>
   </section>
 
   <!-- Stats -->
@@ -367,23 +356,80 @@
     </div>
   </div>
   <section class="surface">
-    <div class="chart-box">
-      <div class="chart-title"><span>Évolution du poids</span><span id="weightAvg"></span></div>
-      <div id="weightChartWrap"></div>
+    <div class="chart-tabs">
+      <div class="seg" id="chartKindTabs">
+        <button data-kind="weight" class="sel" onclick="setChartKind('weight')">Poids</button>
+        <button data-kind="daily" onclick="setChartKind('daily')">Par jour</button>
+        <button data-kind="hourly" onclick="setChartKind('hourly')">Heures</button>
+      </div>
     </div>
-    <div class="chart-box chart-div">
-      <div class="chart-title"><span>Passages par jour</span><span>14 derniers jours</span></div>
-      <div id="visitsChartWrap"></div>
+    <div class="chart-box">
+      <div class="chart-meta">
+        <strong id="chartTitle">Évolution du poids</strong>
+        <span id="chartSub"></span>
+      </div>
+      <div id="chartWrap"></div>
     </div>
   </section>
 
-  <div class="section-head"><h2>Historique</h2></div>
+  <div class="section-head">
+    <h2>Historique</h2>
+    <a class="link-btn" href="/api/export.csv" download="update-historique.csv">Export CSV</a>
+  </div>
   <section class="surface">
     <ul id="visitsList" class="list"></ul>
   </section>
 
-  <!-- Settings -->
-  <div class="section-head"><h2>Réglages</h2></div>
+  <!-- Mode Nuit & Santé -->
+  <div class="section-head"><h2>Confort &amp; Santé</h2></div>
+  <section class="surface">
+    <div class="row">
+      <div class="row-txt">
+        <label for="swDnd">Mode nuit (silencieux)</label>
+        <small>Met le nettoyage auto en pause la nuit pour éviter le bruit.</small>
+      </div>
+      <label class="switch"><input id="swDnd" type="checkbox" onchange="saveCfg({ dnd_enabled: this.checked })" /><span class="track"></span></label>
+    </div>
+    <div class="row" id="dndTimeRow">
+      <div class="row-txt">
+        <label>Plage horaire</label>
+        <small>Début et fin du mode silencieux.</small>
+      </div>
+      <div class="time-pair">
+        <input id="inDndStart" type="time" onchange="saveCfg({ dnd_start: this.value })" />
+        <span>→</span>
+        <input id="inDndEnd" type="time" onchange="saveCfg({ dnd_end: this.value })" />
+      </div>
+    </div>
+    <div class="row" id="dndMorningRow">
+      <div class="row-txt">
+        <label for="swDndMorning">Nettoyage au réveil</label>
+        <small>Lance un cycle le matin si Update est passé dans la nuit.</small>
+      </div>
+      <label class="switch"><input id="swDndMorning" type="checkbox" onchange="saveCfg({ dnd_clean_morning: this.checked })" /><span class="track"></span></label>
+    </div>
+    <div class="row">
+      <div class="row-txt">
+        <label for="swHealth">Alertes santé Telegram</label>
+        <small>Alerte si absence &gt; 24 h, passages rapprochés, passage long ou variation de poids ≥ 5 %.</small>
+      </div>
+      <label class="switch"><input id="swHealth" type="checkbox" onchange="saveCfg({ health_alerts: this.checked })" /><span class="track"></span></label>
+    </div>
+    <div class="row">
+      <div class="row-txt">
+        <label>Capacité du sac</label>
+        <small>Rappel Telegram à partir de ce nombre de passages.</small>
+      </div>
+      <div class="stepper">
+        <button aria-label="Diminuer capacité sac" onclick="stepCfg('bag_limit', -1, 3, 100)">−</button>
+        <span id="valBagLimit">15</span>
+        <button aria-label="Augmenter capacité sac" onclick="stepCfg('bag_limit', 1, 3, 100)">+</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hardware settings -->
+  <div class="section-head"><h2>Réglages litière</h2></div>
   <section class="surface">
     <div class="row">
       <div class="row-txt">
@@ -424,7 +470,7 @@
     <div class="row">
       <div class="row-txt">
         <label>Calibrage poubelle pleine</label>
-        <small>Sensibilité du capteur de tiroir plein (1 à 5, défaut 3). À ajuster si l'alerte tombe trop tôt ou trop tard.</small>
+        <small>Sensibilité du capteur de tiroir plein (1 à 5, défaut 3).</small>
       </div>
       <div class="stepper">
         <button aria-label="Diminuer calibrage poubelle" onclick="stepInt('bin_cal', '124', -1, 1, 5)">−</button>
@@ -435,7 +481,7 @@
     <div class="row">
       <div class="row-txt">
         <label>Calibrage surface du sable</label>
-        <small>Angle d'arrêt du tambour pour lisser le sable à plat (1 à 5, défaut 3). À ajuster si le sable reste en pente.</small>
+        <small>Angle d'arrêt du tambour pour lisser le sable à plat (1 à 5, défaut 3).</small>
       </div>
       <div class="stepper">
         <button aria-label="Diminuer calibrage sable" onclick="stepInt('sand_cal', '125', -1, 1, 5)">−</button>
@@ -459,7 +505,7 @@
     </div>
   </section>
 
-  <!-- Maintenance & Danger zone (kept tucked away so it can never be tapped by accident) -->
+  <!-- Maintenance -->
   <div class="section-head"><h2>Maintenance</h2></div>
   <section class="surface">
     <details>
@@ -497,8 +543,10 @@
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script>
-    let state = { connected: false, dps: {}, faults: [], ip: '', telegramConfigured: false };
+    let state = { connected: false, dps: {}, faults: [], dndActive: false, ip: '', telegramConfigured: false, config: {} };
+    let lastStats = null;
     let currentDays = 30;
+    let chartKind = 'weight';
     let toastTimer = null;
 
     const FAULT_FR = {
@@ -530,6 +578,41 @@
       }
     }
 
+    async function saveCfg(patch) {
+      try {
+        const res = await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(patch),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erreur');
+        state.config = data.config;
+        renderState();
+        loadStats();
+        toast('Réglage enregistré');
+      } catch (e) {
+        toast('Erreur : ' + e.message);
+      }
+    }
+
+    function stepCfg(key, delta, min, max) {
+      const cur = Number((state.config && state.config[key]) || 15);
+      const next = Math.max(min, Math.min(max, cur + delta));
+      if (next !== cur) saveCfg({ [key]: next });
+    }
+
+    async function resetBag() {
+      try {
+        const res = await fetch('/api/bag/reset', { method: 'POST' });
+        if (!res.ok) throw new Error('Erreur');
+        toast('Compteur de sac remis à zéro');
+        loadStats();
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
     function toggleClean() {
       const running = Boolean(state.dps && state.dps['101']);
       sendCmd('clean', !running);
@@ -555,6 +638,7 @@
 
     function renderState() {
       const d = state.dps || {};
+      const cfg = state.config || {};
       const cleaning = Boolean(d['101']);
       const emptying = Boolean(d['102']);
       const deo = Boolean(d['120']);
@@ -575,6 +659,8 @@
         pill.classList.add('busy'); txt.textContent = 'Vidange';
       } else if (deo) {
         pill.classList.add('busy'); txt.textContent = 'Déodorant';
+      } else if (state.dndActive) {
+        pill.classList.add('night'); txt.textContent = 'Mode nuit';
       } else {
         pill.classList.add('ok'); txt.textContent = 'En veille';
       }
@@ -617,6 +703,16 @@
       document.getElementById('swLock').checked = Boolean(d['114']);
       document.getElementById('swIr').checked = Boolean(d['111']);
 
+      // Confort & Santé config
+      document.getElementById('swDnd').checked = Boolean(cfg.dnd_enabled);
+      document.getElementById('inDndStart').value = cfg.dnd_start || '23:00';
+      document.getElementById('inDndEnd').value = cfg.dnd_end || '07:30';
+      document.getElementById('swDndMorning').checked = cfg.dnd_clean_morning !== false;
+      document.getElementById('dndTimeRow').style.display = cfg.dnd_enabled ? '' : 'none';
+      document.getElementById('dndMorningRow').style.display = cfg.dnd_enabled ? '' : 'none';
+      document.getElementById('swHealth').checked = cfg.health_alerts !== false;
+      document.getElementById('valBagLimit').textContent = cfg.bag_limit || 15;
+
       document.getElementById('tgStatus').textContent = state.telegramConfigured ? 'Configuré et actif' : 'Non configuré (.env)';
       document.getElementById('btnTgTest').disabled = !state.telegramConfigured;
 
@@ -631,76 +727,110 @@
       return s.replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
 
-    function renderWeightChart(visits) {
-      const wrap = document.getElementById('weightChartWrap');
-      const avgEl = document.getElementById('weightAvg');
-      const pts = visits.filter((v) => v.weight_g > 0).reverse();
-      if (!pts.length) {
-        avgEl.textContent = '';
-        wrap.innerHTML = '<div class="empty">Aucune pesée enregistrée sur cette période.</div>';
-        return;
+    function setChartKind(kind) {
+      chartKind = kind;
+      for (const b of document.querySelectorAll('#chartKindTabs button')) {
+        b.classList.toggle('sel', b.dataset.kind === kind);
       }
-      const weights = pts.map((p) => p.weight_g / 1000);
-      const avg = weights.reduce((a, b) => a + b, 0) / weights.length;
-      avgEl.textContent = 'Moy. ' + avg.toFixed(2) + ' kg';
-
-      const W = 480, H = 120, padL = 40, padR = 10, padT = 12, padB = 20;
-      const minW = Math.floor((Math.min(...weights) - 0.2) * 10) / 10;
-      const maxW = Math.ceil((Math.max(...weights) + 0.2) * 10) / 10;
-      const span = Math.max(0.4, maxW - minW);
-      const x = (i) => pts.length === 1 ? (padL + W - padR) / 2 : padL + (i / (pts.length - 1)) * (W - padL - padR);
-      const y = (w) => padT + (1 - (w - minW) / span) * (H - padT - padB);
-
-      const linePts = pts.map((p, i) => `${x(i).toFixed(1)},${y(p.weight_g / 1000).toFixed(1)}`).join(' ');
-      const areaPts = `${x(0).toFixed(1)},${H - padB} ${linePts} ${x(pts.length - 1).toFixed(1)},${H - padB}`;
-      const dots = pts.map((p, i) =>
-        `<circle cx="${x(i).toFixed(1)}" cy="${y(p.weight_g / 1000).toFixed(1)}" r="3" fill="var(--chart)"><title>${(p.weight_g/1000).toFixed(2)} kg</title></circle>`
-      ).join('');
-      const midW = ((minW + maxW) / 2).toFixed(1);
-      wrap.innerHTML = `
-        <svg class="chart" viewBox="0 0 ${W} ${H}">
-          <line x1="${padL}" y1="${padT}" x2="${W-padR}" y2="${padT}" stroke="var(--border)"/>
-          <line x1="${padL}" y1="${(padT+H-padB)/2}" x2="${W-padR}" y2="${(padT+H-padB)/2}" stroke="var(--border)" stroke-dasharray="3 4"/>
-          <line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="var(--border)"/>
-          <text x="2" y="${padT+4}" fill="var(--muted)" font-size="10">${maxW.toFixed(1)} kg</text>
-          <text x="2" y="${(padT+H-padB)/2+4}" fill="var(--muted)" font-size="10">${midW} kg</text>
-          <text x="2" y="${H-padB+3}" fill="var(--muted)" font-size="10">${minW.toFixed(1)} kg</text>
-          ${pts.length > 1 ? `<polygon fill="var(--chart-fade)" points="${areaPts}"/><polyline fill="none" stroke="var(--chart)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${linePts}"/>` : ''}
-          ${dots}
-        </svg>`;
+      if (lastStats) renderChart(lastStats);
     }
 
-    function renderVisitsChart(visits) {
-      const wrap = document.getElementById('visitsChartWrap');
-      const days = [];
-      const counts = new Map();
-      for (let i = 13; i >= 0; i--) {
-        const d = new Date(Date.now() - i * 86400_000);
-        const key = d.toISOString().slice(0, 10);
-        days.push({ key, label: String(d.getDate()) });
-        counts.set(key, 0);
+    function renderChart(stats) {
+      const wrap = document.getElementById('chartWrap');
+      const title = document.getElementById('chartTitle');
+      const sub = document.getElementById('chartSub');
+
+      if (chartKind === 'weight') {
+        title.textContent = 'Évolution du poids';
+        const pts = stats.visits.filter((v) => v.weight_g > 0).reverse();
+        if (!pts.length) {
+          sub.textContent = '';
+          wrap.innerHTML = '<div class="empty">Aucune pesée enregistrée sur cette période.</div>';
+          return;
+        }
+        const deltaTxt = stats.weightDeltaPct !== null
+          ? ` (${stats.weightDeltaPct > 0 ? '+' : ''}${stats.weightDeltaPct} %)`
+          : '';
+        sub.textContent = stats.avgWeight7d
+          ? `Moy. 7 j : ${(stats.avgWeight7d / 1000).toFixed(2)} kg${deltaTxt}`
+          : '';
+
+        const weights = pts.map((p) => p.weight_g / 1000);
+        const W = 480, H = 124, padL = 40, padR = 10, padT = 12, padB = 20;
+        const minW = Math.floor((Math.min(...weights) - 0.2) * 10) / 10;
+        const maxW = Math.ceil((Math.max(...weights) + 0.2) * 10) / 10;
+        const span = Math.max(0.4, maxW - minW);
+        const x = (i) => pts.length === 1 ? (padL + W - padR) / 2 : padL + (i / (pts.length - 1)) * (W - padL - padR);
+        const y = (w) => padT + (1 - (w - minW) / span) * (H - padT - padB);
+
+        const linePts = pts.map((p, i) => `${x(i).toFixed(1)},${y(p.weight_g / 1000).toFixed(1)}`).join(' ');
+        const areaPts = `${x(0).toFixed(1)},${H - padB} ${linePts} ${x(pts.length - 1).toFixed(1)},${H - padB}`;
+        const dots = pts.map((p, i) =>
+          `<circle cx="${x(i).toFixed(1)}" cy="${y(p.weight_g / 1000).toFixed(1)}" r="3" fill="var(--chart)"><title>${(p.weight_g/1000).toFixed(2)} kg</title></circle>`
+        ).join('');
+        const midW = ((minW + maxW) / 2).toFixed(1);
+        wrap.innerHTML = `
+          <svg class="chart" viewBox="0 0 ${W} ${H}">
+            <line x1="${padL}" y1="${padT}" x2="${W-padR}" y2="${padT}" stroke="var(--border)"/>
+            <line x1="${padL}" y1="${(padT+H-padB)/2}" x2="${W-padR}" y2="${(padT+H-padB)/2}" stroke="var(--border)" stroke-dasharray="3 4"/>
+            <line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="var(--border)"/>
+            <text x="2" y="${padT+4}" fill="var(--muted)" font-size="10">${maxW.toFixed(1)} kg</text>
+            <text x="2" y="${(padT+H-padB)/2+4}" fill="var(--muted)" font-size="10">${midW} kg</text>
+            <text x="2" y="${H-padB+3}" fill="var(--muted)" font-size="10">${minW.toFixed(1)} kg</text>
+            ${pts.length > 1 ? `<polygon fill="var(--chart-fade)" points="${areaPts}"/><polyline fill="none" stroke="var(--chart)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${linePts}"/>` : ''}
+            ${dots}
+          </svg>`;
+      } else if (chartKind === 'daily') {
+        title.textContent = 'Passages par jour (14 j)';
+        sub.textContent = stats.avgPerDay ? `Moy. ${stats.avgPerDay} / jour` : '';
+        const days = [];
+        const counts = new Map();
+        for (let i = 13; i >= 0; i--) {
+          const d = new Date(Date.now() - i * 86400_000);
+          const key = d.toISOString().slice(0, 10);
+          days.push({ key, label: String(d.getDate()) });
+          counts.set(key, 0);
+        }
+        for (const v of stats.visits) {
+          const k = new Date(v.ts).toISOString().slice(0, 10);
+          if (counts.has(k)) counts.set(k, counts.get(k) + 1);
+        }
+        const maxC = Math.max(1, ...counts.values());
+        const W = 480, H = 124, padB = 20, padT = 16;
+        const bw = (W - 12) / days.length;
+        const bars = days.map((d, i) => {
+          const c = counts.get(d.key);
+          const h = (c / maxC) * (H - padT - padB);
+          const bx = 6 + i * bw + 5;
+          const by = H - padB - h;
+          return `
+            <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${(bw - 10).toFixed(1)}" height="${Math.max(2, h).toFixed(1)}" rx="3" fill="${c ? 'var(--chart)' : 'var(--border)'}"/>
+            ${c ? `<text x="${(bx + (bw-10)/2).toFixed(1)}" y="${(by - 5).toFixed(1)}" text-anchor="middle" fill="var(--muted)" font-size="10">${c}</text>` : ''}
+            <text x="${(bx + (bw-10)/2).toFixed(1)}" y="${H - 4}" text-anchor="middle" fill="var(--muted)" font-size="10">${d.label}</text>`;
+        }).join('');
+        wrap.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}">${bars}</svg>`;
+      } else {
+        title.textContent = 'Habitudes horaires (0 h – 23 h)';
+        sub.textContent = stats.avgDurationS ? `Durée moy. : ${stats.avgDurationS} s` : '';
+        const hourly = stats.hourly || new Array(24).fill(0);
+        const maxH = Math.max(1, ...hourly);
+        const W = 480, H = 124, padB = 20, padT = 14;
+        const bw = (W - 8) / 24;
+        const bars = hourly.map((c, hr) => {
+          const h = (c / maxH) * (H - padT - padB);
+          const bx = 4 + hr * bw + 3;
+          const by = H - padB - h;
+          const showLbl = hr % 3 === 0;
+          return `
+            <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${(bw - 6).toFixed(1)}" height="${Math.max(2, h).toFixed(1)}" rx="2.5" fill="${c ? 'var(--chart)' : 'var(--border)'}"><title>${hr}h : ${c} passage(s)</title></rect>
+            ${showLbl ? `<text x="${(bx + (bw-6)/2).toFixed(1)}" y="${H - 4}" text-anchor="middle" fill="var(--muted)" font-size="9.5">${hr}h</text>` : ''}`;
+        }).join('');
+        wrap.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}">${bars}</svg>`;
       }
-      for (const v of visits) {
-        const k = new Date(v.ts).toISOString().slice(0, 10);
-        if (counts.has(k)) counts.set(k, counts.get(k) + 1);
-      }
-      const maxC = Math.max(1, ...counts.values());
-      const W = 480, H = 112, padB = 20, padT = 16;
-      const bw = (W - 12) / days.length;
-      const bars = days.map((d, i) => {
-        const c = counts.get(d.key);
-        const h = (c / maxC) * (H - padT - padB);
-        const bx = 6 + i * bw + 5;
-        const by = H - padB - h;
-        return `
-          <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${(bw - 10).toFixed(1)}" height="${Math.max(2, h).toFixed(1)}" rx="3" fill="${c ? 'var(--chart)' : 'var(--border)'}"/>
-          ${c ? `<text x="${(bx + (bw-10)/2).toFixed(1)}" y="${(by - 5).toFixed(1)}" text-anchor="middle" fill="var(--muted)" font-size="10">${c}</text>` : ''}
-          <text x="${(bx + (bw-10)/2).toFixed(1)}" y="${H - 4}" text-anchor="middle" fill="var(--muted)" font-size="10">${d.label}</text>`;
-      }).join('');
-      wrap.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}">${bars}</svg>`;
     }
 
-    function renderVisitsList(stats) {
+    function renderStats(stats) {
+      lastStats = stats;
       document.getElementById('kpiToday').textContent = stats.todayCount;
       const lv = stats.lastVisit;
       document.getElementById('kpiWeight').innerHTML = lv && lv.weight_g
@@ -709,6 +839,25 @@
       document.getElementById('kpiDur').innerHTML = lv && lv.duration_s
         ? `${lv.duration_s}<span class="unit">s</span>`
         : '—';
+
+      // Health warnings banner
+      const hb = document.getElementById('healthBanner');
+      if (stats.health && stats.health.warnings && stats.health.warnings.length) {
+        document.getElementById('healthText').textContent = 'À surveiller : ' + stats.health.warnings.join(' · ');
+        hb.classList.add('show');
+      } else {
+        hb.classList.remove('show');
+      }
+
+      // Bag tracker
+      const bag = stats.bag;
+      const est = bag.estDaysLeft != null ? ` · ~${bag.estDaysLeft} j restants` : '';
+      document.getElementById('bagMeta').textContent = `${bag.used} / ${bag.limit} passages${est}`;
+      const fill = document.getElementById('bagFill');
+      fill.style.width = `${bag.pct}%`;
+      fill.className = 'bar-fill' + (bag.pct >= 100 ? ' full' : bag.pct >= 80 ? ' warn' : '');
+
+      renderChart(stats);
 
       const ul = document.getElementById('visitsList');
       if (!stats.visits.length) {
@@ -729,10 +878,7 @@
         b.classList.toggle('sel', Number(b.dataset.days) === days);
       }
       const res = await fetch('/api/stats?days=' + days);
-      const stats = await res.json();
-      renderVisitsList(stats);
-      renderWeightChart(stats.visits);
-      renderVisitsChart(stats.visits);
+      renderStats(await res.json());
     }
 
     function connectSSE() {
