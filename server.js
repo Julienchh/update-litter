@@ -182,25 +182,27 @@ function queryStats(db, days) {
 }
 
 const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
-  <rect width="108" height="108" rx="24" fill="#262930"/>
-  <!-- White rotating litter box base -->
-  <rect x="24" y="72" width="60" height="13" rx="6" fill="#E3E1D8"/>
-  <rect x="27" y="70" width="54" height="6" rx="3" fill="#F5F4EE"/>
-  <!-- White spherical drum -->
+  <rect width="108" height="108" rx="24" fill="#4E5D6C"/>
+  <rect x="23" y="72" width="62" height="13" rx="6.5" fill="#DDD9CE"/>
+  <rect x="26" y="70" width="56" height="6" rx="3" fill="#F7F6F2"/>
   <circle cx="54" cy="52" r="26" fill="#FFFFFF"/>
-  <!-- Circular drum entrance -->
-  <circle cx="54" cy="54" r="16" fill="#D4D1C8"/>
-  <!-- Little all-black cat peeking out -->
-  <path d="M41 67 C42 57 47 54 54 54 C61 54 66 57 67 67 A16 16 0 0 1 41 67 Z" fill="#121213"/>
-  <path d="M44 46 L41 32 L52 40 Z" fill="#121213"/>
-  <path d="M64 46 L67 32 L56 40 Z" fill="#121213"/>
-  <circle cx="54" cy="49" r="11" fill="#121213"/>
-  <!-- Warm golden eyes -->
-  <circle cx="49.8" cy="49" r="2" fill="#F4C150"/>
-  <circle cx="58.2" cy="49" r="2" fill="#F4C150"/>
-  <!-- Tiny black paws perched on the white rim -->
-  <ellipse cx="45.5" cy="68.5" rx="3.4" ry="2.4" fill="#121213"/>
-  <ellipse cx="62.5" cy="68.5" rx="3.4" ry="2.4" fill="#121213"/>
+  <circle cx="54" cy="55" r="16.5" fill="#CFCBC0"/>
+  <path d="M40 65 C41 56 47 54 54 54 C61 54 67 56 68 65 A16.5 16.5 0 0 1 40 65 Z" fill="#1F2024"/>
+  <path d="M42.5 47 Q40 34 43 33 Q46 32 52.5 40.5 Z" fill="#1F2024"/>
+  <path d="M65.5 47 Q68 34 65 33 Q62 32 55.5 40.5 Z" fill="#1F2024"/>
+  <path d="M44 44.5 Q42.8 37.5 44.3 36.8 Q46 36.4 49.5 41 Z" fill="#E89FA8"/>
+  <path d="M64 44.5 Q65.2 37.5 63.7 36.8 Q62 36.4 58.5 41 Z" fill="#E89FA8"/>
+  <ellipse cx="54" cy="50" rx="12.5" ry="11" fill="#1F2024"/>
+  <circle cx="48.8" cy="49.5" r="3.2" fill="#FFFDF8"/>
+  <circle cx="59.2" cy="49.5" r="3.2" fill="#FFFDF8"/>
+  <circle cx="49.1" cy="49.7" r="2.2" fill="#1F2024"/>
+  <circle cx="59.5" cy="49.7" r="2.2" fill="#1F2024"/>
+  <circle cx="48.2" cy="48.5" r="0.9" fill="#FFFFFF"/>
+  <circle cx="58.6" cy="48.5" r="0.9" fill="#FFFFFF"/>
+  <path d="M52.5 52.8 Q54 52.3 55.5 52.8 Q54.8 54.6 54 54.6 Q53.2 54.6 52.5 52.8 Z" fill="#F0A3AD"/>
+  <path d="M51.2 55.6 Q52.6 57.2 54 55.5 Q55.4 57.2 56.8 55.6" fill="none" stroke="#8C8E96" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="45" cy="69" rx="3.8" ry="2.6" fill="#1F2024"/>
+  <ellipse cx="63" cy="69" rx="3.8" ry="2.6" fill="#1F2024"/>
 </svg>`;
 
 const MANIFEST_JSON = JSON.stringify({
