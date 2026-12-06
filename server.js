@@ -231,19 +231,22 @@ class VisitDebouncer {
 }
 
 async function sendTelegram(cfg, text) {
-  if (!cfg.token || !cfg.chatId) return { sent: false, reason: 'not_configured' };
+  const ids = String(cfg.chatId || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!cfg.token || !ids.length) return { sent: false, reason: 'not_configured' };
   const url = `https://api.telegram.org/bot${cfg.token}/sendMessage`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: cfg.chatId, text }),
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`Telegram HTTP ${res.status}: ${body.slice(0, 200)}`);
+  for (const chat_id of ids) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id, text }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`Telegram HTTP ${res.status}: ${body.slice(0, 200)}`);
+    }
   }
-  return { sent: true };
+  return { sent: true, count: ids.length };
 }
 
 function evaluateVisitHealth(db, visit, cfg, now = Date.now()) {
