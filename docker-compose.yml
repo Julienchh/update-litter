@@ -1,0 +1,14 @@
+services:
+  update-litter:
+    image: ghcr.io/julienchh/update-litter:latest
+    container_name: update-litter
+    restart: unless-stopped
+    network_mode: host # Nécessaire pour l'auto-découverte UDP (port 7000) si l'IP de la litière change
+    env_file:
+      - .env
+    environment:
+      - TZ=Europe/Paris
+      - PORT=3080
+      - DB_PATH=/app/data/litter.db
+    volumes:
+      - ./data:/app/data

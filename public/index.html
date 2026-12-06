@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#F6F5F1" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)" />
+  <title>Update</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #F6F5F1;
+      --surface: #FFFFFF;
+      --surface-2: #EFECE6;
+      --border: #E5E2DA;
+      --text: #161614;
+      --muted: #706D66;
+      --accent: #161614;
+      --accent-fg: #FFFFFF;
+      --ok: #1F7A4C;
+      --ok-soft: #E9F5EE;
+      --active: #B45309;
+      --active-soft: #FEF3C7;
+      --danger: #B91C1C;
+      --danger-soft: #FEE2E2;
+      --chart: #161614;
+      --chart-fade: rgba(22, 22, 20, 0.08);
+      --shadow: 0 1px 2px rgba(20, 20, 18, 0.04);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111110;
+        --surface: #1A1A18;
+        --surface-2: #242421;
+        --border: #2B2B27;
+        --text: #F2F1EC;
+        --muted: #939088;
+        --accent: #F2F1EC;
+        --accent-fg: #111110;
+        --ok: #4ADE80;
+        --ok-soft: rgba(74, 222, 128, 0.12);
+        --active: #FBBF24;
+        --active-soft: rgba(251, 191, 36, 0.14);
+        --danger: #F87171;
+        --danger-soft: rgba(248, 113, 113, 0.14);
+        --chart: #E5E4DF;
+        --chart-fade: rgba(229, 228, 223, 0.1);
+        --shadow: none;
+      }
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      padding: max(20px, env(safe-area-inset-top)) 16px max(48px, env(safe-area-inset-bottom));
+      max-width: 520px;
+      margin-inline: auto;
+      line-height: 1.4;
+    }
+
+    /* Header */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 20px; padding: 0 2px;
+    }
+    .brand-wrap { display: flex; align-items: center; gap: 11px; }
+    .brand-icon { width: 36px; height: 36px; border-radius: 10px; display: block; flex-shrink: 0; }
+    .brand { display: flex; flex-direction: column; gap: 1px; }
+    .brand h1 {
+      font-size: 1.35rem; font-weight: 650; letter-spacing: -0.03em; margin: 0;
+    }
+    .brand span {
+      font-size: 0.75rem; color: var(--muted); letter-spacing: 0.01em;
+    }
+
+    .status {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 11px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+      font-size: 0.78rem; font-weight: 500; color: var(--muted);
+    }
+    .status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+    .status.ok { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
+    .status.ok .dot { background: var(--ok); }
+    .status.busy { color: var(--active); background: var(--active-soft); border-color: transparent; }
+    .status.busy .dot { background: var(--active); animation: blink 1.2s ease-in-out infinite; }
+    .status.err { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
+    .status.err .dot { background: var(--danger); }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+    .alert-bar {
+      display: none; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 14px; border-radius: 14px; margin-bottom: 14px;
+      background: var(--danger-soft); color: var(--danger);
+      font-size: 0.86rem; font-weight: 500;
+    }
+    .alert-bar.show { display: flex; }
+    .alert-bar button {
+      background: var(--danger); color: #fff; border: none; border-radius: 10px;
+      padding: 8px 12px; font-size: 0.8rem; font-weight: 600; min-height: 0;
+    }
+
+    /* Surface blocks */
+    .surface {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    .pad { padding: 16px; }
+
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 22px 4px 8px;
+    }
+    .section-head h2 {
+      font-size: 0.72rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted); margin: 0;
+    }
+
+    /* Metrics strip */
+    .metrics {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+    }
+    .metric {
+      padding: 15px 10px; text-align: center; position: relative;
+    }
+    .metric + .metric::before {
+      content: ""; position: absolute; left: 0; top: 18%; bottom: 18%;
+      width: 1px; background: var(--border);
+    }
+    .metric .num {
+      font-size: 1.2rem; font-weight: 650; letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+    .metric .unit { font-size: 0.78rem; font-weight: 500; color: var(--muted); margin-left: 2px; }
+    .metric .lbl { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+    /* Controls */
+    button {
+      font: inherit; cursor: pointer; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text);
+      transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    button:active:not(:disabled) { transform: scale(0.985); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    svg.ic { width: 18px; height: 18px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+    .cta-primary {
+      width: 100%; min-height: 52px; border-radius: 13px; border: none;
+      background: var(--accent); color: var(--accent-fg);
+      font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em;
+    }
+    .cta-primary.stop {
+      background: var(--danger); color: #FFFFFF;
+    }
+
+    .sub-actions {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;
+    }
+    .pill-btn {
+      min-height: 46px; border-radius: 12px; padding: 0 12px;
+      background: var(--surface-2); border-color: transparent;
+      font-size: 0.86rem; font-weight: 550; color: var(--text);
+    }
+    .pill-btn.on {
+      background: var(--ok-soft); color: var(--ok);
+    }
+
+    /* Segmented control */
+    .seg {
+      display: inline-flex; background: var(--surface-2); border-radius: 9px; padding: 2px;
+    }
+    .seg button {
+      border: none; background: transparent; color: var(--muted);
+      font-size: 0.74rem; font-weight: 600; padding: 4px 10px; border-radius: 7px;
+    }
+    .seg button.sel {
+      background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+
+    /* Charts */
+    .chart-box { padding: 14px 14px 10px; }
+    .chart-title {
+      display: flex; align-items: baseline; justify-content: space-between;
+      font-size: 0.82rem; font-weight: 600; margin-bottom: 8px;
+    }
+    .chart-title span:last-child { font-size: 0.75rem; font-weight: 500; color: var(--muted); }
+    .chart { width: 100%; height: 120px; display: block; }
+    .chart-div { border-top: 1px solid var(--border); }
+    .empty {
+      text-align: center; color: var(--muted); font-size: 0.82rem; padding: 26px 12px;
+    }
+
+    /* Visits list */
+    .list { list-style: none; margin: 0; padding: 0; }
+    .list li {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 16px; border-top: 1px solid var(--border);
+      font-size: 0.88rem; font-variant-numeric: tabular-nums;
+    }
+    .list li:first-child { border-top: none; }
+    .list .muted { color: var(--muted); font-size: 0.8rem; }
+
+    /* Grouped settings rows */
+    .row {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 13px 16px; border-top: 1px solid var(--border);
+    }
+    .row:first-child { border-top: none; }
+    .row-txt { min-width: 0; }
+    .row-txt label { display: block; font-size: 0.9rem; font-weight: 500; }
+    .row-txt small { display: block; color: var(--muted); font-size: 0.75rem; margin-top: 2px; line-height: 1.35; }
+
+    .stepper {
+      display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0;
+      background: var(--surface-2); border-radius: 10px; padding: 3px;
+    }
+    .stepper button {
+      width: 32px; height: 32px; border: none; border-radius: 7px;
+      background: var(--surface); color: var(--text); font-size: 1rem; font-weight: 600;
+    }
+    .stepper span {
+      min-width: 42px; text-align: center; font-size: 0.86rem; font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .track {
+      position: absolute; inset: 0; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 999px; cursor: pointer; transition: 0.18s;
+    }
+    .track::after {
+      content: ""; position: absolute; width: 20px; height: 20px; left: 2px; top: 2px;
+      background: #FFFFFF; border-radius: 50%; box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      transition: transform 0.18s;
+    }
+    .switch input:checked + .track { background: var(--ok); border-color: var(--ok); }
+    .switch input:checked + .track::after { transform: translateX(20px); }
+
+    .btn-subtle {
+      padding: 7px 12px; border-radius: 9px; font-size: 0.8rem; font-weight: 550;
+      background: var(--surface-2); border-color: transparent; flex-shrink: 0;
+    }
+    .btn-danger-outline {
+      width: 100%; min-height: 44px; border-radius: 11px;
+      background: transparent; border: 1px solid var(--danger); color: var(--danger);
+      font-size: 0.86rem; font-weight: 600;
+    }
+
+    details { padding: 0; }
+    details summary {
+      list-style: none; cursor: pointer; user-select: none;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 13px 16px; font-size: 0.86rem; font-weight: 550; color: var(--muted);
+    }
+    details summary::-webkit-details-marker { display: none; }
+    details[open] summary { border-bottom: 1px solid var(--border); color: var(--text); }
+    .chev { transition: transform 0.15s; }
+    details[open] .chev { transform: rotate(180deg); }
+
+    .dps-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 12px 16px 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.74rem;
+    }
+    .dp-cell {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 8px; color: var(--muted);
+    }
+    .dp-cell b { color: var(--text); font-weight: 600; }
+
+    dialog {
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 18px;
+      padding: 20px; max-width: 340px; width: calc(100% - 32px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(2px); }
+    dialog h3 { margin: 0 0 8px; font-size: 1.02rem; }
+    dialog p { margin: 0; color: var(--muted); font-size: 0.86rem; line-height: 1.45; }
+    dialog .dlg-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
+    dialog .dlg-actions button { min-height: 44px; border-radius: 11px; font-weight: 600; font-size: 0.88rem; }
+    dialog .btn-confirm-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+
+    #toast {
+      position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%;
+      transform: translate(-50%, 8px);
+      background: var(--text); color: var(--bg);
+      padding: 9px 16px; border-radius: 999px; font-size: 0.82rem; font-weight: 550;
+      opacity: 0; pointer-events: none; transition: opacity 0.18s, transform 0.18s; z-index: 30;
+      white-space: nowrap;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand-wrap">
+      <img class="brand-icon" src="/icon.svg" alt="" width="36" height="36" />
+      <div class="brand">
+        <h1>Update</h1>
+        <span id="subIp">Litière locale</span>
+      </div>
+    </div>
+    <span id="statusPill" class="status"><span class="dot"></span><span id="statusText">Connexion</span></span>
+  </header>
+
+  <div id="faultBanner" class="alert-bar" role="alert">
+    <span id="faultText"></span>
+  </div>
+
+  <div id="emptyBanner" class="alert-bar" role="status">
+    <span>Vidange du sable en cours</span>
+    <button onclick="sendCmd('empty', false)">Arrêter</button>
+  </div>
+
+  <!-- Primary controls -->
+  <section class="surface pad" aria-label="Commandes principales">
+    <button id="btnClean" class="cta-primary" onclick="toggleClean()">
+      <svg class="ic" id="cleanIcon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+      <span id="cleanLabel">Lancer un nettoyage</span>
+    </button>
+    <div class="sub-actions">
+      <button id="btnAuto" class="pill-btn" onclick="sendCmd('auto_clean', !(state.dps['105']))">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48 2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48 2.83-2.83"/></svg>
+        <span id="autoLabel">Auto</span>
+      </button>
+      <button id="btnDeo" class="pill-btn" onclick="sendCmd('deodorize', !(state.dps['120']))">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+        <span id="deoLabel">Déodorant</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Key metrics -->
+  <section class="surface metrics" aria-label="Résumé">
+    <div class="metric">
+      <div class="num" id="kpiWeight">—</div>
+      <div class="lbl">Dernier poids</div>
+    </div>
+    <div class="metric">
+      <div class="num" id="kpiToday">0</div>
+      <div class="lbl">Aujourd'hui</div>
+    </div>
+    <div class="metric">
+      <div class="num" id="kpiDur">—</div>
+      <div class="lbl">Dernière durée</div>
+    </div>
+  </section>
+
+  <!-- Stats -->
+  <div class="section-head">
+    <h2>Statistiques</h2>
+    <div class="seg" id="rangeTabs">
+      <button data-days="7" onclick="loadStats(7)">7 j</button>
+      <button data-days="30" class="sel" onclick="loadStats(30)">30 j</button>
+      <button data-days="180" onclick="loadStats(180)">6 m</button>
+    </div>
+  </div>
+  <section class="surface">
+    <div class="chart-box">
+      <div class="chart-title"><span>Évolution du poids</span><span id="weightAvg"></span></div>
+      <div id="weightChartWrap"></div>
+    </div>
+    <div class="chart-box chart-div">
+      <div class="chart-title"><span>Passages par jour</span><span>14 derniers jours</span></div>
+      <div id="visitsChartWrap"></div>
+    </div>
+  </section>
+
+  <div class="section-head"><h2>Historique</h2></div>
+  <section class="surface">
+    <ul id="visitsList" class="list"></ul>
+  </section>
+
+  <!-- Settings -->
+  <div class="section-head"><h2>Réglages</h2></div>
+  <section class="surface">
+    <div class="row">
+      <div class="row-txt">
+        <label>Attente avant nettoyage</label>
+        <small>Laisse le temps aux agglomérats de sécher après sortie du chat.</small>
+      </div>
+      <div class="stepper">
+        <button aria-label="Diminuer attente" onclick="stepInt('wait_time', '117', -1, 0, 60)">−</button>
+        <span id="valWait">—</span>
+        <button aria-label="Augmenter attente" onclick="stepInt('wait_time', '117', 1, 0, 60)">+</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-txt">
+        <label>Intervalle minimum</label>
+        <small>Temps minimal entre deux cycles automatiques.</small>
+      </div>
+      <div class="stepper">
+        <button aria-label="Diminuer intervalle" onclick="stepInt('interval', '118', -1, 0, 60)">−</button>
+        <span id="valInterval">—</span>
+        <button aria-label="Augmenter intervalle" onclick="stepInt('interval', '118', 1, 0, 60)">+</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-txt">
+        <label for="swLock">Serrure enfant</label>
+        <small>Désactive les boutons physiques sur la litière.</small>
+      </div>
+      <label class="switch"><input id="swLock" type="checkbox" onchange="sendCmd('child_lock', this.checked)" /><span class="track"></span></label>
+    </div>
+    <div class="row">
+      <div class="row-txt">
+        <label for="swIr">Infrarouge désactivé</label>
+        <small>Laisser désactivé pour la détection de présence.</small>
+      </div>
+      <label class="switch"><input id="swIr" type="checkbox" onchange="sendCmd('ir_disabled', this.checked)" /><span class="track"></span></label>
+    </div>
+    <div class="row">
+      <div class="row-txt">
+        <label>Calibrage poubelle pleine</label>
+        <small>Sensibilité du capteur de tiroir plein (1 à 5, défaut 3). À ajuster si l'alerte tombe trop tôt ou trop tard.</small>
+      </div>
+      <div class="stepper">
+        <button aria-label="Diminuer calibrage poubelle" onclick="stepInt('bin_cal', '124', -1, 1, 5)">−</button>
+        <span id="valBinCal">—</span>
+        <button aria-label="Augmenter calibrage poubelle" onclick="stepInt('bin_cal', '124', 1, 1, 5)">+</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-txt">
+        <label>Calibrage surface du sable</label>
+        <small>Angle d'arrêt du tambour pour lisser le sable à plat (1 à 5, défaut 3). À ajuster si le sable reste en pente.</small>
+      </div>
+      <div class="stepper">
+        <button aria-label="Diminuer calibrage sable" onclick="stepInt('sand_cal', '125', -1, 1, 5)">−</button>
+        <span id="valSandCal">—</span>
+        <button aria-label="Augmenter calibrage sable" onclick="stepInt('sand_cal', '125', 1, 1, 5)">+</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="row-txt">
+        <label>Notifications Telegram</label>
+        <small id="tgStatus">Non configuré</small>
+      </div>
+      <button id="btnTgTest" class="btn-subtle" onclick="testTelegram()">Tester</button>
+    </div>
+    <div id="androidServerRow" class="row" style="display:none">
+      <div class="row-txt">
+        <label>Adresse du serveur NAS</label>
+        <small>Modifier l'URL locale enregistrée dans l'app Android.</small>
+      </div>
+      <button class="btn-subtle" onclick="window.UpdateAndroid.openSettings()">Modifier</button>
+    </div>
+  </section>
+
+  <!-- Maintenance & Danger zone (kept tucked away so it can never be tapped by accident) -->
+  <div class="section-head"><h2>Maintenance</h2></div>
+  <section class="surface">
+    <details>
+      <summary>
+        <span>Vidange complète du sable</span>
+        <svg class="ic chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+      </summary>
+      <div class="pad">
+        <p style="margin:0 0 12px;font-size:0.82rem;color:var(--muted)">
+          La litière ne vide jamais tout le sable d'elle-même. Cette action manuelle vide intégralement le tambour dans le sac et met le mode automatique en pause.
+        </p>
+        <button id="btnEmpty" class="btn-danger-outline" onclick="document.getElementById('emptyDlg').showModal()">
+          Vider tout le sable…
+        </button>
+      </div>
+    </details>
+    <details style="border-top:1px solid var(--border)">
+      <summary>
+        <span>Diagnostic matériel (DPs)</span>
+        <svg class="ic chev" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+      </summary>
+      <div id="dpsGrid" class="dps-grid"></div>
+    </details>
+  </section>
+
+  <dialog id="emptyDlg">
+    <h3>Vider tout le sable ?</h3>
+    <p>Tout le contenu du tambour va être déversé dans le tiroir à déchets. Tu pourras toujours arrêter le cycle en cours si besoin.</p>
+    <div class="dlg-actions">
+      <button onclick="document.getElementById('emptyDlg').close()">Annuler</button>
+      <button class="btn-confirm-danger" onclick="document.getElementById('emptyDlg').close(); sendCmd('empty', true, true)">Confirmer</button>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    let state = { connected: false, dps: {}, faults: [], ip: '', telegramConfigured: false };
+    let currentDays = 30;
+    let toastTimer = null;
+
+    const FAULT_FR = {
+      motor_fault: 'Erreur moteur',
+      program_fault: 'Erreur programme',
+      g_sensor_fault: 'Erreur capteur de poids',
+    };
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    async function sendCmd(action, value, confirm) {
+      try {
+        const res = await fetch('/api/command', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, value, confirm }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erreur');
+        toast(data.label || 'Commande envoyée');
+      } catch (e) {
+        toast('Erreur : ' + e.message);
+      }
+    }
+
+    function toggleClean() {
+      const running = Boolean(state.dps && state.dps['101']);
+      sendCmd('clean', !running);
+    }
+
+    function stepInt(action, dpKey, delta, min, max) {
+      const cur = Number(state.dps[dpKey]);
+      if (!Number.isFinite(cur)) return;
+      const next = Math.max(min, Math.min(max, cur + delta));
+      if (next !== cur) sendCmd(action, next);
+    }
+
+    async function testTelegram() {
+      try {
+        const res = await fetch('/api/telegram/test', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erreur');
+        toast('Message Telegram envoyé');
+      } catch (e) {
+        toast(e.message);
+      }
+    }
+
+    function renderState() {
+      const d = state.dps || {};
+      const cleaning = Boolean(d['101']);
+      const emptying = Boolean(d['102']);
+      const deo = Boolean(d['120']);
+      const auto = Boolean(d['105']);
+
+      document.getElementById('subIp').textContent = state.ip ? 'MSP-08 · ' + state.ip : 'MSP-08 · recherche…';
+
+      const pill = document.getElementById('statusPill');
+      const txt = document.getElementById('statusText');
+      pill.className = 'status';
+      if (!state.connected) {
+        pill.classList.add('err'); txt.textContent = 'Hors ligne';
+      } else if (state.faults && state.faults.length) {
+        pill.classList.add('err'); txt.textContent = 'Alerte';
+      } else if (cleaning) {
+        pill.classList.add('busy'); txt.textContent = 'Nettoyage';
+      } else if (emptying) {
+        pill.classList.add('busy'); txt.textContent = 'Vidange';
+      } else if (deo) {
+        pill.classList.add('busy'); txt.textContent = 'Déodorant';
+      } else {
+        pill.classList.add('ok'); txt.textContent = 'En veille';
+      }
+
+      const faultBanner = document.getElementById('faultBanner');
+      if (state.faults && state.faults.length) {
+        document.getElementById('faultText').textContent = state.faults.map((f) => FAULT_FR[f] || f).join(' · ');
+        faultBanner.classList.add('show');
+      } else {
+        faultBanner.classList.remove('show');
+      }
+
+      document.getElementById('emptyBanner').classList.toggle('show', emptying);
+
+      const offline = !state.connected;
+      const btnClean = document.getElementById('btnClean');
+      btnClean.disabled = offline || emptying;
+      btnClean.classList.toggle('stop', cleaning);
+      document.getElementById('cleanLabel').textContent = cleaning ? 'Arrêter le nettoyage' : 'Lancer un nettoyage';
+      document.getElementById('cleanIcon').innerHTML = cleaning
+        ? '<rect x="6" y="6" width="12" height="12" rx="2"/>'
+        : '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>';
+
+      const btnAuto = document.getElementById('btnAuto');
+      btnAuto.disabled = offline;
+      btnAuto.classList.toggle('on', auto);
+      document.getElementById('autoLabel').textContent = auto ? 'Auto · ON' : 'Auto · OFF';
+
+      const btnDeo = document.getElementById('btnDeo');
+      btnDeo.disabled = offline;
+      btnDeo.classList.toggle('on', deo);
+      document.getElementById('deoLabel').textContent = deo ? 'Déodorant · ON' : 'Déodorant';
+
+      document.getElementById('btnEmpty').disabled = offline || cleaning || emptying;
+
+      document.getElementById('valWait').textContent = d['117'] != null ? d['117'] + ' m' : '—';
+      document.getElementById('valInterval').textContent = d['118'] != null ? d['118'] + ' m' : '—';
+      document.getElementById('valBinCal').textContent = d['124'] != null ? d['124'] : '—';
+      document.getElementById('valSandCal').textContent = d['125'] != null ? d['125'] : '—';
+      document.getElementById('swLock').checked = Boolean(d['114']);
+      document.getElementById('swIr').checked = Boolean(d['111']);
+
+      document.getElementById('tgStatus').textContent = state.telegramConfigured ? 'Configuré et actif' : 'Non configuré (.env)';
+      document.getElementById('btnTgTest').disabled = !state.telegramConfigured;
+
+      const grid = document.getElementById('dpsGrid');
+      grid.innerHTML = Object.keys(d)
+        .sort((a, b) => Number(a) - Number(b))
+        .map((k) => `<div class="dp-cell"><b>${k}</b> ${escapeHtml(String(d[k]))}</div>`)
+        .join('');
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    function renderWeightChart(visits) {
+      const wrap = document.getElementById('weightChartWrap');
+      const avgEl = document.getElementById('weightAvg');
+      const pts = visits.filter((v) => v.weight_g > 0).reverse();
+      if (!pts.length) {
+        avgEl.textContent = '';
+        wrap.innerHTML = '<div class="empty">Aucune pesée enregistrée sur cette période.</div>';
+        return;
+      }
+      const weights = pts.map((p) => p.weight_g / 1000);
+      const avg = weights.reduce((a, b) => a + b, 0) / weights.length;
+      avgEl.textContent = 'Moy. ' + avg.toFixed(2) + ' kg';
+
+      const W = 480, H = 120, padL = 40, padR = 10, padT = 12, padB = 20;
+      const minW = Math.floor((Math.min(...weights) - 0.2) * 10) / 10;
+      const maxW = Math.ceil((Math.max(...weights) + 0.2) * 10) / 10;
+      const span = Math.max(0.4, maxW - minW);
+      const x = (i) => pts.length === 1 ? (padL + W - padR) / 2 : padL + (i / (pts.length - 1)) * (W - padL - padR);
+      const y = (w) => padT + (1 - (w - minW) / span) * (H - padT - padB);
+
+      const linePts = pts.map((p, i) => `${x(i).toFixed(1)},${y(p.weight_g / 1000).toFixed(1)}`).join(' ');
+      const areaPts = `${x(0).toFixed(1)},${H - padB} ${linePts} ${x(pts.length - 1).toFixed(1)},${H - padB}`;
+      const dots = pts.map((p, i) =>
+        `<circle cx="${x(i).toFixed(1)}" cy="${y(p.weight_g / 1000).toFixed(1)}" r="3" fill="var(--chart)"><title>${(p.weight_g/1000).toFixed(2)} kg</title></circle>`
+      ).join('');
+      const midW = ((minW + maxW) / 2).toFixed(1);
+      wrap.innerHTML = `
+        <svg class="chart" viewBox="0 0 ${W} ${H}">
+          <line x1="${padL}" y1="${padT}" x2="${W-padR}" y2="${padT}" stroke="var(--border)"/>
+          <line x1="${padL}" y1="${(padT+H-padB)/2}" x2="${W-padR}" y2="${(padT+H-padB)/2}" stroke="var(--border)" stroke-dasharray="3 4"/>
+          <line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="var(--border)"/>
+          <text x="2" y="${padT+4}" fill="var(--muted)" font-size="10">${maxW.toFixed(1)} kg</text>
+          <text x="2" y="${(padT+H-padB)/2+4}" fill="var(--muted)" font-size="10">${midW} kg</text>
+          <text x="2" y="${H-padB+3}" fill="var(--muted)" font-size="10">${minW.toFixed(1)} kg</text>
+          ${pts.length > 1 ? `<polygon fill="var(--chart-fade)" points="${areaPts}"/><polyline fill="none" stroke="var(--chart)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${linePts}"/>` : ''}
+          ${dots}
+        </svg>`;
+    }
+
+    function renderVisitsChart(visits) {
+      const wrap = document.getElementById('visitsChartWrap');
+      const days = [];
+      const counts = new Map();
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(Date.now() - i * 86400_000);
+        const key = d.toISOString().slice(0, 10);
+        days.push({ key, label: String(d.getDate()) });
+        counts.set(key, 0);
+      }
+      for (const v of visits) {
+        const k = new Date(v.ts).toISOString().slice(0, 10);
+        if (counts.has(k)) counts.set(k, counts.get(k) + 1);
+      }
+      const maxC = Math.max(1, ...counts.values());
+      const W = 480, H = 112, padB = 20, padT = 16;
+      const bw = (W - 12) / days.length;
+      const bars = days.map((d, i) => {
+        const c = counts.get(d.key);
+        const h = (c / maxC) * (H - padT - padB);
+        const bx = 6 + i * bw + 5;
+        const by = H - padB - h;
+        return `
+          <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${(bw - 10).toFixed(1)}" height="${Math.max(2, h).toFixed(1)}" rx="3" fill="${c ? 'var(--chart)' : 'var(--border)'}"/>
+          ${c ? `<text x="${(bx + (bw-10)/2).toFixed(1)}" y="${(by - 5).toFixed(1)}" text-anchor="middle" fill="var(--muted)" font-size="10">${c}</text>` : ''}
+          <text x="${(bx + (bw-10)/2).toFixed(1)}" y="${H - 4}" text-anchor="middle" fill="var(--muted)" font-size="10">${d.label}</text>`;
+      }).join('');
+      wrap.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}">${bars}</svg>`;
+    }
+
+    function renderVisitsList(stats) {
+      document.getElementById('kpiToday').textContent = stats.todayCount;
+      const lv = stats.lastVisit;
+      document.getElementById('kpiWeight').innerHTML = lv && lv.weight_g
+        ? `${(lv.weight_g / 1000).toFixed(2)}<span class="unit">kg</span>`
+        : '—';
+      document.getElementById('kpiDur').innerHTML = lv && lv.duration_s
+        ? `${lv.duration_s}<span class="unit">s</span>`
+        : '—';
+
+      const ul = document.getElementById('visitsList');
+      if (!stats.visits.length) {
+        ul.innerHTML = '<li class="empty" style="display:block">En attente du premier passage.</li>';
+        return;
+      }
+      ul.innerHTML = stats.visits.slice(0, 15).map((v) => {
+        const dt = new Date(v.ts).toLocaleString('fr-FR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+        const w = v.weight_g ? `${(v.weight_g / 1000).toFixed(2)} kg` : '—';
+        const dur = v.duration_s ? `${v.duration_s} s` : '—';
+        return `<li><span><strong>${w}</strong> <span class="muted">· ${dur}</span></span><span class="muted">${dt}</span></li>`;
+      }).join('');
+    }
+
+    async function loadStats(days = currentDays) {
+      currentDays = days;
+      for (const b of document.querySelectorAll('#rangeTabs button')) {
+        b.classList.toggle('sel', Number(b.dataset.days) === days);
+      }
+      const res = await fetch('/api/stats?days=' + days);
+      const stats = await res.json();
+      renderVisitsList(stats);
+      renderWeightChart(stats.visits);
+      renderVisitsChart(stats.visits);
+    }
+
+    function connectSSE() {
+      const es = new EventSource('/api/events');
+      es.addEventListener('state', (e) => { state = JSON.parse(e.data); renderState(); });
+      es.addEventListener('visit', () => loadStats());
+      es.onerror = () => { state.connected = false; renderState(); };
+    }
+
+    if (window.UpdateAndroid && typeof window.UpdateAndroid.openSettings === 'function') {
+      document.getElementById('androidServerRow').style.display = '';
+    }
+
+    connectSSE();
+    loadStats(30);
+  </script>
+</body>
+</html>
