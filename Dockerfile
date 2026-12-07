@@ -4,7 +4,7 @@ LABEL org.opencontainers.image.source="https://github.com/Julienchh/update-litte
 LABEL org.opencontainers.image.description="Contrôle local et statistiques pour la litière d'Update (MSP-08 / Tuya v3.5)"
 
 WORKDIR /app
-COPY tuya.js server.js ./
+COPY tuya.js messages.js server.js ./
 COPY public ./public
 
 ENV NODE_ENV=production

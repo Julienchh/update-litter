@@ -5,6 +5,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { DPS, decodeFaults, TuyaV35Client } = require('./tuya');
+const {
+  formatDuration,
+  formatWeight,
+  formatVisitMessage,
+  formatBagFullMessage,
+  formatFaultMessage,
+  formatFaultClearedMessage,
+  formatTestMessage,
+} = require('./messages');
 
 function loadEnv(filePath) {
   if (!fs.existsSync(filePath)) return;
@@ -234,18 +243,20 @@ async function sendTelegram(cfg, text) {
   const ids = String(cfg.chatId || '').split(',').map((s) => s.trim()).filter(Boolean);
   if (!cfg.token || !ids.length) return { sent: false, reason: 'not_configured' };
   const url = `https://api.telegram.org/bot${cfg.token}/sendMessage`;
-  for (const chat_id of ids) {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id, text }),
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new Error(`Telegram HTTP ${res.status}: ${body.slice(0, 200)}`);
-    }
-  }
+  await Promise.all(
+    ids.map(async (chat_id) => {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id, text }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        throw new Error(`Telegram HTTP ${res.status}: ${body.slice(0, 200)}`);
+      }
+    }),
+  );
   return { sent: true, count: ids.length };
 }
 
@@ -255,11 +266,9 @@ function evaluateVisitHealth(db, visit, cfg, now = Date.now()) {
 
   // 1. Abnormally long visit
   if (visit.duration_s && visit.duration_s >= cfg.alert_long_visit_s) {
-    const mins = Math.floor(visit.duration_s / 60);
-    const secs = visit.duration_s % 60;
     alerts.push({
       key: null,
-      text: `Santé Update : passage long (${mins}m ${String(secs).padStart(2, '0')}s) — à surveiller.`,
+      text: `À surveiller : Update est restée vraiment longtemps dans la litière (${formatDuration(visit.duration_s)}).`,
     });
   }
 
@@ -271,7 +280,7 @@ function evaluateVisitHealth(db, visit, cfg, now = Date.now()) {
     setSetting(db, 'last_burst_alert_ts', now);
     alerts.push({
       key: 'burst',
-      text: `Santé Update : ${recentCount} passages en moins de 2 h — possible gêne urinaire ou digestive.`,
+      text: `Petit point santé : Update est déjà passée ${recentCount} fois en moins de 2 h, à surveiller (gêne urinaire ou digestive ?).`,
     });
   }
 
@@ -292,7 +301,7 @@ function evaluateVisitHealth(db, visit, cfg, now = Date.now()) {
       const sign = deltaPct > 0 ? '+' : '';
       alerts.push({
         key: 'weight',
-        text: `Santé Update : variation de poids (${(w7.avg / 1000).toFixed(2)} kg sur 7 j vs ${(wPrev.avg / 1000).toFixed(2)} kg avant, ${sign}${deltaPct.toFixed(1)} %).`,
+        text: `Petit point poids : Update tourne autour de ${formatWeight(w7.avg)} ces 7 derniers jours contre ${formatWeight(wPrev.avg)} avant (${sign}${deltaPct.toFixed(1)} %).`,
       });
     }
   }
@@ -520,7 +529,7 @@ function createServer({ client, db, telegram, indexHtmlPath }) {
     }
 
     if (telegram.notifyVisits) {
-      notify(`Update est passé à la litière : ${kg} (${dur})`);
+      notify(formatVisitMessage(visit));
     }
 
     // Health checks
@@ -535,7 +544,7 @@ function createServer({ client, db, telegram, indexHtmlPath }) {
     if (bagUsed >= cfg.bag_limit && lastBagAlert < (cfg.bag_reset_ts || 1)) {
       setSetting(db, 'last_bag_alert_ts', Date.now());
       logEvent('bag_full', `${bagUsed}/${cfg.bag_limit} passages`);
-      notify(`Sac poubelle bientôt plein (${bagUsed}/${cfg.bag_limit} passages depuis le dernier changement).`);
+      notify(formatBagFullMessage(bagUsed, cfg.bag_limit));
     }
 
     broadcast('visit', visit);
@@ -589,7 +598,7 @@ function createServer({ client, db, telegram, indexHtmlPath }) {
         const lastAlert = getSetting(db, 'last_no_visit_alert_ts', 0);
         if (hoursSince >= cfg.alert_no_visit_h && now - lastAlert > 12 * 3600_000) {
           setSetting(db, 'last_no_visit_alert_ts', now);
-          const msg = `Santé Update : aucun passage enregistré depuis ${Math.floor(hoursSince)} h.`;
+          const msg = `Bizarre, Update n'est pas passée à la litière depuis ${Math.floor(hoursSince)} h. Tout va bien ?`;
           logEvent('health', msg);
           notify(msg);
         }
@@ -624,10 +633,10 @@ function createServer({ client, db, telegram, indexHtmlPath }) {
         if (faults.length) {
           const txt = faults.map((f) => FAULT_LABELS_FR[f] || f).join(', ');
           logEvent('fault', txt);
-          notify(`Alerte litière d'Update : ${txt}`);
+          notify(formatFaultMessage(txt));
         } else if (lastFaultBitmap !== 0) {
           logEvent('fault_cleared', 'Retour à la normale');
-          notify(`Litière d'Update : erreur résolue`);
+          notify(formatFaultClearedMessage());
         }
         lastFaultBitmap = faultBitmap;
       }
@@ -714,7 +723,7 @@ function createServer({ client, db, telegram, indexHtmlPath }) {
         return sendJson(200, { ok: true, sent: dps, label });
       }
       if (req.method === 'POST' && url.pathname === '/api/telegram/test') {
-        const r = await sendTelegram(telegram, "Litière d'Update : notifications Telegram opérationnelles.");
+        const r = await sendTelegram(telegram, formatTestMessage());
         if (!r.sent) return sendJson(400, { ok: false, error: 'TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID non configurés' });
         return sendJson(200, { ok: true });
       }

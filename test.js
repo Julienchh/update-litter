@@ -9,6 +9,19 @@ const { EventEmitter } = require('node:events');
 
 const { CMD, DPS, decodeFaults, pack6699, unpack6699Stream, parseJsonPayload } = require('./tuya');
 const {
+  SHORT_VISIT_MAX_S,
+  LONG_VISIT_MIN_S,
+  VISIT_POOLS,
+  formatDuration,
+  formatWeight,
+  classifyVisit,
+  formatVisitMessage,
+  formatBagFullMessage,
+  formatFaultMessage,
+  formatFaultClearedMessage,
+  formatTestMessage,
+} = require('./messages');
+const {
   loadEnv,
   initDb,
   getConfig,
@@ -162,6 +175,53 @@ async function main() {
     body: JSON.stringify({ action: 'empty' }),
   });
   assert.equal(badEmpty.status, 400);
+
+  // 9. Natural randomized Telegram messages & visit classification
+  assert.equal(formatDuration(12), '12 sec');
+  assert.equal(formatDuration(60), '1 min');
+  assert.equal(formatDuration(65), '1 min 05');
+  assert.equal(formatDuration(0), null);
+  assert.equal(formatWeight(4250), '4,25 kg');
+  assert.equal(formatWeight(null), null);
+
+  assert.equal(classifyVisit(10), 'short');
+  assert.equal(classifyVisit(SHORT_VISIT_MAX_S), 'short');
+  assert.equal(classifyVisit(SHORT_VISIT_MAX_S + 1), 'normal');
+  assert.equal(classifyVisit(LONG_VISIT_MIN_S - 1), 'normal');
+  assert.equal(classifyVisit(LONG_VISIT_MIN_S), 'long');
+  assert.equal(classifyVisit(null), 'unknown');
+
+  const cases = [
+    { duration_s: 9, weight_g: 4250 },
+    { duration_s: 9, weight_g: null },
+    { duration_s: 45, weight_g: 4250 },
+    { duration_s: 45, weight_g: null },
+    { duration_s: 145, weight_g: 4250 },
+    { duration_s: 145, weight_g: null },
+    { duration_s: null, weight_g: 4250 },
+    { duration_s: null, weight_g: null },
+  ];
+  for (const sample of cases) {
+    for (let i = 0; i < 30; i++) {
+      const msg = formatVisitMessage(sample);
+      assert.ok(msg.length > 10);
+      assert.ok(!/\{|\}|null|undefined/.test(msg), `Invalid visit message: ${msg}`);
+    }
+  }
+  // Never repeats the exact same template back-to-back even with identical rng output
+  const firstShort = formatVisitMessage({ duration_s: 12, weight_g: 4200 }, () => 0);
+  const secondShort = formatVisitMessage({ duration_s: 12, weight_g: 4200 }, () => 0);
+  assert.notEqual(firstShort, secondShort);
+  assert.ok(VISIT_POOLS.short.length >= 10);
+  assert.ok(VISIT_POOLS.normal.length >= 10);
+  assert.ok(VISIT_POOLS.long.length >= 8);
+
+  const bagMsg = formatBagFullMessage(15, 15);
+  assert.ok(bagMsg.includes('15') && !/\{|\}/.test(bagMsg));
+  const faultMsg = formatFaultMessage('Erreur moteur');
+  assert.ok(faultMsg.includes('Erreur moteur') && !/\{|\}/.test(faultMsg));
+  assert.ok(formatFaultClearedMessage().length > 10);
+  assert.ok(formatTestMessage().length > 10);
 
   await new Promise((r) => server.close(r));
   db.close();
