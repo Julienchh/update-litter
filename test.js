@@ -29,6 +29,8 @@ const {
   isTimeInRange,
   validateCommand,
   VisitDebouncer,
+  getWeightBaselineG,
+  isWeightOutlier,
   evaluateVisitHealth,
   queryStats,
   buildVisitsCsv,
@@ -222,6 +224,64 @@ async function main() {
   assert.ok(faultMsg.includes('Erreur moteur') && !/\{|\}/.test(faultMsg));
   assert.ok(formatFaultClearedMessage().length > 10);
   assert.ok(formatTestMessage().length > 10);
+
+  // 10. Weight outlier filtering, visit duration categories & feeding correlation API
+  // Insert a normal visit (45s) at -40m so feeding correlation has a real visit > SHORT_VISIT_MAX_S
+  ins.run(now - 40 * 60_000, 4010, SHORT_VISIT_MAX_S + 15);
+  // Insert a 1.00 kg paw-tap (short visit) right after the valid ~4.00 kg visits
+  ins.run(now - 2 * 60_000, 1000, 11);
+  // Insert a 2.20 kg half-step outlier (45% below ~4.00 kg baseline)
+  ins.run(now - 1 * 60_000, 2200, 15);
+
+  const baseline = getWeightBaselineG(db);
+  assert.ok(baseline >= 3900 && baseline <= 4600);
+  assert.equal(isWeightOutlier(1000, baseline), true);
+  assert.equal(isWeightOutlier(2200, baseline), true);
+  assert.equal(isWeightOutlier(4000, baseline), false);
+
+  const statsOut = queryStats(db, 30, now);
+  assert.equal(statsOut.outlierCount, 2);
+  assert.equal(statsOut.lastValidWeight, 4000);
+  assert.equal(statsOut.visits[0].weightOutlier, true);
+  assert.equal(statsOut.visits[0].kind, 'short');
+  assert.equal(statsOut.visits.find((v) => v.duration_s === 210).kind, 'long');
+  assert.equal(statsOut.visits.find((v) => v.duration_s === SHORT_VISIT_MAX_S + 15).kind, 'normal');
+  // Aberrant weight must not leak into CSV export
+  const csvClean = buildVisitsCsv(db);
+  assert.ok(!csvClean.includes('1,00;11'));
+  assert.ok(!csvClean.includes('2,20;15'));
+
+  // Feedings API & meal -> litter delay correlation
+  // Log two feedings: 90 min ago (followed by real visit at -40m -> 50m delay, ignoring 30s short visit at -50m)
+  // and 10 min ago (followed by real visit at -5m -> 5m delay, ignoring short visits at -2m/-1m)
+  const feed1 = await (await fetch(`${base}/api/feedings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ts: now - 90 * 60_000 }),
+  })).json();
+  assert.equal(feed1.ok, true);
+  const feed2 = await (await fetch(`${base}/api/feedings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ts: now - 10 * 60_000 }),
+  })).json();
+  assert.equal(feed2.ok, true);
+
+  const statsFeed = await (await fetch(`${base}/api/stats?days=30`)).json();
+  assert.equal(statsFeed.feedings.length, 2);
+  assert.equal(statsFeed.hourlyFeedings.length, 24);
+  assert.equal(statsFeed.feedingCorrelation.sampleCount, 2);
+  // Delays are 50 min and 5 min -> avg ~28 min
+  assert.ok(statsFeed.feedingCorrelation.avgDelayMin >= 25 && statsFeed.feedingCorrelation.avgDelayMin <= 30);
+  const longVisit = statsFeed.visits.find((v) => v.duration_s === 210);
+  assert.equal(longVisit.sinceFeedingMin, 5);
+
+  // Delete a feeding (undo)
+  const delRes = await (await fetch(`${base}/api/feedings/${feed2.id}`, { method: 'DELETE' })).json();
+  assert.equal(delRes.ok, true);
+  assert.equal(delRes.deleted, true);
+  const statsAfterDel = await (await fetch(`${base}/api/stats?days=30`)).json();
+  assert.equal(statsAfterDel.feedings.length, 1);
 
   await new Promise((r) => server.close(r));
   db.close();

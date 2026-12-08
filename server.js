@@ -6,6 +6,9 @@ const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { DPS, decodeFaults, TuyaV35Client } = require('./tuya');
 const {
+  SHORT_VISIT_MAX_S,
+  LONG_VISIT_MIN_S,
+  classifyVisit,
   formatDuration,
   formatWeight,
   formatVisitMessage,
@@ -67,6 +70,11 @@ function initDb(dbPath) {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS feedings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_feedings_ts ON feedings(ts);
   `);
   return db;
 }
@@ -260,6 +268,102 @@ async function sendTelegram(cfg, text) {
   return { sent: true, count: ids.length };
 }
 
+const MIN_PLAUSIBLE_WEIGHT_G = 1500;
+const MAX_PLAUSIBLE_WEIGHT_G = 15000;
+const MAX_WEIGHT_DEVIATION_RATIO = 0.25;
+
+function computeMedian(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function getWeightBaselineG(db) {
+  const rows = db
+    .prepare('SELECT weight_g FROM visits WHERE weight_g >= ? AND weight_g <= ? ORDER BY ts DESC LIMIT 200')
+    .all(MIN_PLAUSIBLE_WEIGHT_G, MAX_PLAUSIBLE_WEIGHT_G);
+  if (rows.length < 3) return null;
+  return computeMedian(rows.map((r) => r.weight_g));
+}
+
+function getValidWeightRange(baselineG) {
+  if (!baselineG) return [MIN_PLAUSIBLE_WEIGHT_G, MAX_PLAUSIBLE_WEIGHT_G];
+  return [
+    Math.max(MIN_PLAUSIBLE_WEIGHT_G, Math.round(baselineG * (1 - MAX_WEIGHT_DEVIATION_RATIO))),
+    Math.min(MAX_PLAUSIBLE_WEIGHT_G, Math.round(baselineG * (1 + MAX_WEIGHT_DEVIATION_RATIO))),
+  ];
+}
+
+function isWeightOutlier(weightG, baselineG) {
+  const g = Number(weightG);
+  if (!Number.isFinite(g) || g <= 0) return false;
+  if (g < MIN_PLAUSIBLE_WEIGHT_G || g > MAX_PLAUSIBLE_WEIGHT_G) return true;
+  if (baselineG && Math.abs(g - baselineG) / baselineG > MAX_WEIGHT_DEVIATION_RATIO) return true;
+  return false;
+}
+
+const CORRELATION_WINDOW_MS = 12 * 3600_000;
+const DELAY_BUCKETS = [
+  { label: '< 30m', max: 30 },
+  { label: '30m–1h', max: 60 },
+  { label: '1–2h', max: 120 },
+  { label: '2–4h', max: 240 },
+  { label: '4–8h', max: 480 },
+  { label: '8–12h', max: 721 },
+];
+
+function computeFeedingCorrelation(visitsDesc, feedingsDesc) {
+  const visitsAsc = [...visitsDesc].reverse();
+  const feedingsAsc = [...feedingsDesc].reverse();
+  const sinceFeedingMap = new Map();
+
+  if (feedingsAsc.length) {
+    let fi = 0;
+    for (const v of visitsAsc) {
+      while (fi + 1 < feedingsAsc.length && feedingsAsc[fi + 1].ts <= v.ts) fi++;
+      const f = feedingsAsc[fi];
+      if (f.ts <= v.ts && v.ts - f.ts <= CORRELATION_WINDOW_MS) {
+        sinceFeedingMap.set(v.id, Math.round((v.ts - f.ts) / 60_000));
+      }
+    }
+  }
+
+  const realVisitsAsc = visitsAsc.filter((v) => v.kind !== 'short');
+  const delaysMin = [];
+  let vi = 0;
+  for (let i = 0; i < feedingsAsc.length; i++) {
+    const f = feedingsAsc[i];
+    const nextFeedTs = i + 1 < feedingsAsc.length ? feedingsAsc[i + 1].ts : Infinity;
+    while (vi < realVisitsAsc.length && realVisitsAsc[vi].ts <= f.ts) vi++;
+    if (vi < realVisitsAsc.length) {
+      const v = realVisitsAsc[vi];
+      if (v.ts < nextFeedTs && v.ts - f.ts <= CORRELATION_WINDOW_MS) {
+        delaysMin.push(Math.round((v.ts - f.ts) / 60_000));
+      }
+    }
+  }
+
+  const buckets = DELAY_BUCKETS.map((b) => ({ label: b.label, count: 0 }));
+  for (const m of delaysMin) {
+    const idx = DELAY_BUCKETS.findIndex((b) => m < b.max);
+    if (idx >= 0) buckets[idx].count++;
+  }
+
+  const avgDelayMin = delaysMin.length
+    ? Math.round(delaysMin.reduce((a, b) => a + b, 0) / delaysMin.length)
+    : null;
+  const medianDelayMin = delaysMin.length ? Math.round(computeMedian(delaysMin)) : null;
+
+  return {
+    sampleCount: delaysMin.length,
+    avgDelayMin,
+    medianDelayMin,
+    buckets,
+    sinceFeedingMap,
+  };
+}
+
 function evaluateVisitHealth(db, visit, cfg, now = Date.now()) {
   const alerts = [];
   if (!cfg.health_alerts) return alerts;
@@ -284,15 +388,16 @@ function evaluateVisitHealth(db, visit, cfg, now = Date.now()) {
     });
   }
 
-  // 3. Rolling weight drift (7d avg vs prior 30d avg, >= 3 weighings in each window, >= 5% delta)
+  // 3. Rolling weight drift (7d avg vs prior 30d avg, >= 3 valid weighings in each window, >= 5% delta)
+  const [minW, maxW] = getValidWeightRange(getWeightBaselineG(db));
   const sevenDaysAgo = now - 7 * 86400_000;
   const thirtySevenDaysAgo = now - 37 * 86400_000;
   const w7 = db
-    .prepare('SELECT COUNT(*) AS n, AVG(weight_g) AS avg FROM visits WHERE weight_g > 0 AND ts >= ?')
-    .get(sevenDaysAgo);
+    .prepare('SELECT COUNT(*) AS n, AVG(weight_g) AS avg FROM visits WHERE weight_g BETWEEN ? AND ? AND ts >= ?')
+    .get(minW, maxW, sevenDaysAgo);
   const wPrev = db
-    .prepare('SELECT COUNT(*) AS n, AVG(weight_g) AS avg FROM visits WHERE weight_g > 0 AND ts >= ? AND ts < ?')
-    .get(thirtySevenDaysAgo, sevenDaysAgo);
+    .prepare('SELECT COUNT(*) AS n, AVG(weight_g) AS avg FROM visits WHERE weight_g BETWEEN ? AND ? AND ts >= ? AND ts < ?')
+    .get(minW, maxW, thirtySevenDaysAgo, sevenDaysAgo);
   const lastWeightAlert = getSetting(db, 'last_weight_alert_ts', 0);
   if (w7.n >= 3 && wPrev.n >= 3 && wPrev.avg > 0 && now - lastWeightAlert > 7 * 86400_000) {
     const deltaPct = ((w7.avg - wPrev.avg) / wPrev.avg) * 100;
@@ -313,13 +418,28 @@ function queryStats(db, days, now = Date.now()) {
   const safeDays = Math.max(1, Math.min(365, Number(days) || 30));
   const since = now - safeDays * 86400_000;
   const cfg = getConfig(db);
+  const baselineG = getWeightBaselineG(db);
+  const [minW, maxW] = getValidWeightRange(baselineG);
 
-  const visits = db
+  const rawVisits = db
     .prepare('SELECT id, ts, weight_g, duration_s FROM visits WHERE ts >= ? ORDER BY ts DESC LIMIT 500')
     .all(since);
 
+  const rawFeedingsAll = db
+    .prepare('SELECT id, ts FROM feedings WHERE ts >= ? ORDER BY ts DESC LIMIT 500')
+    .all(since - CORRELATION_WINDOW_MS);
+  const feedings = rawFeedingsAll.filter((f) => f.ts >= since);
+
   const lastVisit = db
     .prepare('SELECT id, ts, weight_g, duration_s FROM visits ORDER BY ts DESC LIMIT 1')
+    .get() || null;
+
+  const lastValidWeightRow = db
+    .prepare('SELECT weight_g FROM visits WHERE weight_g BETWEEN ? AND ? ORDER BY ts DESC LIMIT 1')
+    .get(minW, maxW);
+
+  const lastFeeding = db
+    .prepare('SELECT id, ts FROM feedings ORDER BY ts DESC LIMIT 1')
     .get() || null;
 
   const startOfToday = new Date(now);
@@ -327,28 +447,47 @@ function queryStats(db, days, now = Date.now()) {
   const todayCount = db
     .prepare('SELECT COUNT(*) AS n FROM visits WHERE ts >= ?')
     .get(startOfToday.getTime()).n;
+  const todayFeedings = db
+    .prepare('SELECT COUNT(*) AS n FROM feedings WHERE ts >= ?')
+    .get(startOfToday.getTime()).n;
 
-  // Hourly distribution (0..23) over selected window
+  // Classify visits & flag weight outliers
+  let outlierCount = 0;
   const hourly = new Array(24).fill(0);
+  const hourlyFeedings = new Array(24).fill(0);
   let durSum = 0;
   let durCount = 0;
-  for (const v of visits) {
+
+  const visits = rawVisits.map((v) => {
+    const kind = classifyVisit(v.duration_s);
+    const weightOutlier = isWeightOutlier(v.weight_g, baselineG);
+    if (weightOutlier) outlierCount++;
     hourly[new Date(v.ts).getHours()]++;
     if (v.duration_s > 0) {
       durSum += v.duration_s;
       durCount++;
     }
+    return { ...v, kind, weightOutlier, sinceFeedingMin: null };
+  });
+
+  for (const f of feedings) {
+    hourlyFeedings[new Date(f.ts).getHours()]++;
   }
 
-  // Rolling 7d vs prior 30d weight averages
+  const corr = computeFeedingCorrelation(visits, rawFeedingsAll);
+  for (const v of visits) {
+    if (corr.sinceFeedingMap.has(v.id)) v.sinceFeedingMin = corr.sinceFeedingMap.get(v.id);
+  }
+
+  // Rolling 7d vs prior 30d valid weight averages
   const sevenDaysAgo = now - 7 * 86400_000;
   const thirtySevenDaysAgo = now - 37 * 86400_000;
   const w7 = db
-    .prepare('SELECT COUNT(*) AS n, AVG(weight_g) AS avg FROM visits WHERE weight_g > 0 AND ts >= ?')
-    .get(sevenDaysAgo);
+    .prepare('SELECT COUNT(*) AS n, AVG(weight_g) AS avg FROM visits WHERE weight_g BETWEEN ? AND ? AND ts >= ?')
+    .get(minW, maxW, sevenDaysAgo);
   const wPrev = db
-    .prepare('SELECT COUNT(*) AS n, AVG(weight_g) AS avg FROM visits WHERE weight_g > 0 AND ts >= ? AND ts < ?')
-    .get(thirtySevenDaysAgo, sevenDaysAgo);
+    .prepare('SELECT COUNT(*) AS n, AVG(weight_g) AS avg FROM visits WHERE weight_g BETWEEN ? AND ? AND ts >= ? AND ts < ?')
+    .get(minW, maxW, thirtySevenDaysAgo, sevenDaysAgo);
   const avgWeight7d = w7.n > 0 ? Math.round(w7.avg) : null;
   const weightDeltaPct =
     w7.n >= 3 && wPrev.n >= 3 && wPrev.avg > 0
@@ -388,12 +527,29 @@ function queryStats(db, days, now = Date.now()) {
   return {
     days: safeDays,
     todayCount,
-    lastVisit,
+    lastVisit: lastVisit ? { ...lastVisit, kind: classifyVisit(lastVisit.duration_s), weightOutlier: isWeightOutlier(lastVisit.weight_g, baselineG) } : null,
+    lastValidWeight: lastValidWeightRow ? lastValidWeightRow.weight_g : null,
+    outlierCount,
+    thresholds: {
+      shortMaxS: SHORT_VISIT_MAX_S,
+      longMinS: LONG_VISIT_MIN_S,
+      alertLongS: cfg.alert_long_visit_s,
+    },
     avgWeight7d,
     weightDeltaPct,
     avgPerDay,
     avgDurationS: durCount > 0 ? Math.round(durSum / durCount) : null,
     hourly,
+    hourlyFeedings,
+    feedings,
+    lastFeeding,
+    todayFeedings,
+    feedingCorrelation: {
+      sampleCount: corr.sampleCount,
+      avgDelayMin: corr.avgDelayMin,
+      medianDelayMin: corr.medianDelayMin,
+      buckets: corr.buckets,
+    },
     bag: {
       used: bagUsed,
       limit: cfg.bag_limit,
@@ -411,6 +567,7 @@ function queryStats(db, days, now = Date.now()) {
 }
 
 function buildVisitsCsv(db) {
+  const baselineG = getWeightBaselineG(db);
   const rows = db
     .prepare('SELECT ts, weight_g, duration_s FROM visits ORDER BY ts DESC LIMIT 5000')
     .all();
@@ -419,7 +576,9 @@ function buildVisitsCsv(db) {
     const d = new Date(r.ts);
     const date = d.toLocaleDateString('fr-FR');
     const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    const kg = r.weight_g ? (r.weight_g / 1000).toFixed(2).replace('.', ',') : '';
+    const kg = r.weight_g && !isWeightOutlier(r.weight_g, baselineG)
+      ? (r.weight_g / 1000).toFixed(2).replace('.', ',')
+      : '';
     const dur = r.duration_s != null ? String(r.duration_s) : '';
     lines.push(`${date};${time};${kg};${dur}`);
   }
@@ -490,6 +649,8 @@ function createServer({ client, db, telegram, indexHtmlPath }) {
 
   const insertVisit = db.prepare('INSERT INTO visits (ts, weight_g, duration_s) VALUES (?, ?, ?)');
   const insertEvent = db.prepare('INSERT INTO events (ts, kind, detail) VALUES (?, ?, ?)');
+  const insertFeeding = db.prepare('INSERT INTO feedings (ts) VALUES (?)');
+  const deleteFeeding = db.prepare('DELETE FROM feedings WHERE id = ?');
 
   const logEvent = (kind, detail) => {
     insertEvent.run(Date.now(), kind, detail);
@@ -518,8 +679,11 @@ function createServer({ client, db, telegram, indexHtmlPath }) {
   };
 
   const visitDebouncer = new VisitDebouncer(5000, (visit) => {
+    const outlier = isWeightOutlier(visit.weight_g, getWeightBaselineG(db));
     insertVisit.run(visit.ts, visit.weight_g, visit.duration_s);
-    const kg = visit.weight_g ? `${(visit.weight_g / 1000).toFixed(2)} kg` : 'poids n/a';
+    const kg = visit.weight_g
+      ? `${(visit.weight_g / 1000).toFixed(2)} kg${outlier ? ' (aberrant)' : ''}`
+      : 'poids n/a';
     const dur = visit.duration_s ? `${visit.duration_s} s` : 'durée n/a';
     logEvent('visit', `${kg} • ${dur}`);
 
@@ -529,7 +693,7 @@ function createServer({ client, db, telegram, indexHtmlPath }) {
     }
 
     if (telegram.notifyVisits) {
-      notify(formatVisitMessage(visit));
+      notify(formatVisitMessage(outlier ? { ...visit, weight_g: null } : visit));
     }
 
     // Health checks
@@ -697,6 +861,23 @@ function createServer({ client, db, telegram, indexHtmlPath }) {
         broadcast('visit', { bagReset: true });
         return sendJson(200, { ok: true, resetTs: now });
       }
+      if (req.method === 'POST' && url.pathname === '/api/feedings') {
+        const body = await readJsonBody(req);
+        const ts = body && body.ts != null ? Number(body.ts) : Date.now();
+        if (!Number.isFinite(ts) || ts <= 0) throw new Error('Horodatage repas invalide');
+        const info = insertFeeding.run(Math.round(ts));
+        const id = Number(info.lastInsertRowid);
+        logEvent('feeding', 'Repas donné');
+        broadcast('visit', { feedingId: id, ts: Math.round(ts) });
+        return sendJson(200, { ok: true, id, ts: Math.round(ts) });
+      }
+      if (req.method === 'DELETE' && url.pathname.startsWith('/api/feedings/')) {
+        const id = Number(url.pathname.slice('/api/feedings/'.length));
+        if (!Number.isInteger(id) || id <= 0) throw new Error('Identifiant repas invalide');
+        const info = deleteFeeding.run(id);
+        broadcast('visit', { feedingDeleted: id });
+        return sendJson(200, { ok: true, deleted: Number(info.changes) > 0 });
+      }
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, {
           'Content-Type': 'text/event-stream',
@@ -794,6 +975,11 @@ module.exports = {
   isTimeInRange,
   validateCommand,
   VisitDebouncer,
+  computeMedian,
+  getWeightBaselineG,
+  getValidWeightRange,
+  isWeightOutlier,
+  computeFeedingCorrelation,
   evaluateVisitHealth,
   queryStats,
   buildVisitsCsv,

@@ -24,6 +24,14 @@
       --active-soft: #FEF3C7;
       --danger: #B91C1C;
       --danger-soft: #FEE2E2;
+      --cat-short: #2563EB;
+      --cat-short-soft: #EFF6FF;
+      --cat-normal: #1F7A4C;
+      --cat-normal-soft: #E9F5EE;
+      --cat-long: #B45309;
+      --cat-long-soft: #FEF3C7;
+      --feed: #7C3AED;
+      --feed-soft: #F3E8FF;
       --chart: #161614;
       --chart-fade: rgba(22, 22, 20, 0.08);
       --shadow: 0 1px 2px rgba(20, 20, 18, 0.04);
@@ -44,6 +52,14 @@
         --active-soft: rgba(251, 191, 36, 0.14);
         --danger: #F87171;
         --danger-soft: rgba(248, 113, 113, 0.14);
+        --cat-short: #60A5FA;
+        --cat-short-soft: rgba(96, 165, 250, 0.14);
+        --cat-normal: #4ADE80;
+        --cat-normal-soft: rgba(74, 222, 128, 0.12);
+        --cat-long: #FBBF24;
+        --cat-long-soft: rgba(251, 191, 36, 0.14);
+        --feed: #C084FC;
+        --feed-soft: rgba(192, 132, 252, 0.15);
         --chart: #E5E4DF;
         --chart-fade: rgba(229, 228, 223, 0.1);
         --shadow: none;
@@ -136,7 +152,7 @@
     .metric .unit { font-size: 0.78rem; font-weight: 500; color: var(--muted); margin-left: 2px; }
     .metric .lbl { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
 
-    /* Bag bar */
+    /* Bag & Feeding cards */
     .bag-card { padding: 13px 16px; }
     .bag-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
     .bag-info strong { font-size: 0.88rem; font-weight: 600; display: block; }
@@ -145,6 +161,57 @@
     .bar-fill { height: 100%; border-radius: 999px; background: var(--chart); transition: width 0.25s ease; width: 0%; }
     .bar-fill.warn { background: var(--active); }
     .bar-fill.full { background: var(--danger); }
+
+    .feed-card { padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .feed-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .btn-feed {
+      min-height: 40px; padding: 0 13px; border-radius: 11px; border: none;
+      background: var(--feed-soft); color: var(--feed);
+      font-size: 0.82rem; font-weight: 650;
+    }
+    .btn-feed svg.ic { width: 16px; height: 16px; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px; border-radius: 999px;
+      font-size: 0.71rem; font-weight: 600; line-height: 1.4;
+      background: var(--surface-2); color: var(--muted);
+    }
+    .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .badge.short { background: var(--cat-short-soft); color: var(--cat-short); }
+    .badge.normal { background: var(--cat-normal-soft); color: var(--cat-normal); }
+    .badge.long { background: var(--cat-long-soft); color: var(--cat-long); }
+    .badge.very-long { background: var(--danger-soft); color: var(--danger); }
+    .badge.feed { background: var(--feed-soft); color: var(--feed); }
+
+    .visit-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .visit-top { display: flex; align-items: baseline; gap: 6px; }
+    .visit-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .feed-tag { font-size: 0.72rem; color: var(--feed); font-weight: 550; }
+    .outlier-mark { color: var(--muted); font-weight: 500; cursor: help; }
+
+    .chart-legend {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      margin-top: 8px; font-size: 0.72rem; color: var(--muted);
+    }
+    .chart-legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .chart-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    .recent-feeds {
+      border-top: 1px solid var(--border); margin-top: 10px; padding-top: 8px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .recent-feeds-head { font-size: 0.72rem; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+    .feed-row {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.78rem; color: var(--text); font-variant-numeric: tabular-nums;
+      padding: 3px 0;
+    }
+    .btn-icon-del {
+      border: none; background: transparent; color: var(--muted);
+      width: 24px; height: 24px; border-radius: 6px; font-size: 0.9rem; padding: 0;
+    }
+    .btn-icon-del:hover { background: var(--danger-soft); color: var(--danger); }
 
     button {
       font: inherit; cursor: pointer; border: 1px solid var(--border);
@@ -181,7 +248,7 @@
     .chart-tabs { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 4px; gap: 8px; }
     .chart-box { padding: 8px 14px 12px; }
     .chart-meta {
-      display: flex; align-items: baseline; justify-content: space-between;
+      display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px;
       font-size: 0.78rem; color: var(--muted); margin-bottom: 8px; font-variant-numeric: tabular-nums;
     }
     .chart-meta strong { color: var(--text); font-weight: 600; }
@@ -331,7 +398,22 @@
   <section class="surface metrics" aria-label="Résumé">
     <div class="metric"><div class="num" id="kpiWeight">—</div><div class="lbl">Dernier poids</div></div>
     <div class="metric"><div class="num" id="kpiToday">0</div><div class="lbl">Aujourd'hui</div></div>
-    <div class="metric"><div class="num" id="kpiDur">—</div><div class="lbl">Dernière durée</div></div>
+    <div class="metric"><div class="num" id="kpiDur">—</div><div class="lbl" id="kpiDurLbl">Dernière durée</div></div>
+  </section>
+
+  <!-- Quick feeding button -->
+  <section class="surface feed-card" aria-label="Suivi des repas">
+    <div class="bag-info">
+      <strong>Repas d'Update</strong>
+      <span id="feedMeta">Aucun repas enregistré</span>
+    </div>
+    <div class="feed-actions">
+      <button id="btnFeedUndo" class="btn-subtle" style="display:none" onclick="undoLastFeeding()">Annuler</button>
+      <button id="btnFeed" class="btn-feed" onclick="logFeeding()">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M3 14h18l-1.5 5a2 2 0 0 1-1.92 1.45H6.42A2 2 0 0 1 4.5 19L3 14Z"/><path d="M7 14a5 5 0 0 1 10 0"/></svg>
+        <span>J'ai nourri</span>
+      </button>
+    </div>
   </section>
 
   <!-- Waste bag tracker -->
@@ -361,6 +443,7 @@
         <button data-kind="weight" class="sel" onclick="setChartKind('weight')">Poids</button>
         <button data-kind="daily" onclick="setChartKind('daily')">Par jour</button>
         <button data-kind="hourly" onclick="setChartKind('hourly')">Heures</button>
+        <button data-kind="feeding" onclick="setChartKind('feeding')">Repas</button>
       </div>
     </div>
     <div class="chart-box">
@@ -613,6 +696,41 @@
       }
     }
 
+    async function logFeeding() {
+      const btn = document.getElementById('btnFeed');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/feedings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erreur');
+        toast('Repas enregistré pour Update');
+        await loadStats();
+      } catch (e) {
+        toast('Erreur : ' + e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function deleteFeeding(id) {
+      try {
+        const res = await fetch('/api/feedings/' + id, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Erreur');
+        toast('Repas supprimé');
+        await loadStats();
+      } catch (e) {
+        toast('Erreur : ' + e.message);
+      }
+    }
+
+    function undoLastFeeding() {
+      if (lastStats && lastStats.lastFeeding) deleteFeeding(lastStats.lastFeeding.id);
+    }
+
     function toggleClean() {
       const running = Boolean(state.dps && state.dps['101']);
       sendCmd('clean', !running);
@@ -727,6 +845,43 @@
       return s.replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     }
 
+    function fmtDur(s) {
+      if (!s || s <= 0) return '—';
+      if (s < 60) return `${s} s`;
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return r ? `${m}m ${String(r).padStart(2, '0')}s` : `${m} min`;
+    }
+
+    function fmtDelayMin(min) {
+      if (min == null || min < 0) return '';
+      if (min < 60) return `${min} min`;
+      const h = Math.floor(min / 60);
+      const r = min % 60;
+      return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`;
+    }
+
+    function fmtAgo(ts) {
+      const diffMin = Math.max(0, Math.round((Date.now() - ts) / 60_000));
+      if (diffMin < 1) return "à l'instant";
+      if (diffMin < 60) return `il y a ${diffMin} min`;
+      const h = Math.floor(diffMin / 60);
+      const r = diffMin % 60;
+      if (h < 24) return r ? `il y a ${h} h ${String(r).padStart(2, '0')}` : `il y a ${h} h`;
+      return `il y a ${Math.floor(h / 24)} j`;
+    }
+
+    function visitCategoryMeta(v, thresholds) {
+      const alertLong = (thresholds && thresholds.alertLongS) || 180;
+      if (v.kind === 'short') return { cls: 'short', label: 'Retour rapide' };
+      if (v.kind === 'normal') return { cls: 'normal', label: 'Passage normal' };
+      if (v.kind === 'long') {
+        const isAlert = v.duration_s >= alertLong;
+        return { cls: isAlert ? 'very-long' : 'long', label: 'Très long passage' };
+      }
+      return null;
+    }
+
     function setChartKind(kind) {
       chartKind = kind;
       for (const b of document.querySelectorAll('#chartKindTabs button')) {
@@ -742,21 +897,24 @@
 
       if (chartKind === 'weight') {
         title.textContent = 'Évolution du poids';
-        const pts = stats.visits.filter((v) => v.weight_g > 0).reverse();
+        const pts = stats.visits.filter((v) => v.weight_g > 0 && !v.weightOutlier).reverse();
+        const outTxt = stats.outlierCount > 0
+          ? ` · ${stats.outlierCount} aberrante${stats.outlierCount > 1 ? 's' : ''} masquée${stats.outlierCount > 1 ? 's' : ''}`
+          : '';
         if (!pts.length) {
-          sub.textContent = '';
-          wrap.innerHTML = '<div class="empty">Aucune pesée enregistrée sur cette période.</div>';
+          sub.textContent = outTxt.replace(/^ · /, '');
+          wrap.innerHTML = '<div class="empty">Aucune pesée valide enregistrée sur cette période.</div>';
           return;
         }
         const deltaTxt = stats.weightDeltaPct !== null
           ? ` (${stats.weightDeltaPct > 0 ? '+' : ''}${stats.weightDeltaPct} %)`
           : '';
-        sub.textContent = stats.avgWeight7d
-          ? `Moy. 7 j : ${(stats.avgWeight7d / 1000).toFixed(2)} kg${deltaTxt}`
-          : '';
+        sub.textContent = (stats.avgWeight7d
+          ? `Moy. 7 j : ${(stats.avgWeight7d / 1000).toFixed(2).replace('.', ',')} kg${deltaTxt}`
+          : '') + outTxt;
 
         const weights = pts.map((p) => p.weight_g / 1000);
-        const W = 480, H = 124, padL = 40, padR = 10, padT = 12, padB = 20;
+        const W = 480, H = 124, padL = 42, padR = 10, padT = 12, padB = 20;
         const minW = Math.floor((Math.min(...weights) - 0.2) * 10) / 10;
         const maxW = Math.ceil((Math.max(...weights) + 0.2) * 10) / 10;
         const span = Math.max(0.4, maxW - minW);
@@ -766,7 +924,7 @@
         const linePts = pts.map((p, i) => `${x(i).toFixed(1)},${y(p.weight_g / 1000).toFixed(1)}`).join(' ');
         const areaPts = `${x(0).toFixed(1)},${H - padB} ${linePts} ${x(pts.length - 1).toFixed(1)},${H - padB}`;
         const dots = pts.map((p, i) =>
-          `<circle cx="${x(i).toFixed(1)}" cy="${y(p.weight_g / 1000).toFixed(1)}" r="3" fill="var(--chart)"><title>${(p.weight_g/1000).toFixed(2)} kg</title></circle>`
+          `<circle cx="${x(i).toFixed(1)}" cy="${y(p.weight_g / 1000).toFixed(1)}" r="3" fill="var(--chart)"><title>${(p.weight_g/1000).toFixed(2).replace('.', ',')} kg</title></circle>`
         ).join('');
         const midW = ((minW + maxW) / 2).toFixed(1);
         wrap.innerHTML = `
@@ -789,43 +947,128 @@
           const d = new Date(Date.now() - i * 86400_000);
           const key = d.toISOString().slice(0, 10);
           days.push({ key, label: String(d.getDate()) });
-          counts.set(key, 0);
+          counts.set(key, { short: 0, normal: 0, long: 0, unknown: 0, total: 0 });
         }
         for (const v of stats.visits) {
           const k = new Date(v.ts).toISOString().slice(0, 10);
-          if (counts.has(k)) counts.set(k, counts.get(k) + 1);
+          const bucket = counts.get(k);
+          if (bucket) {
+            bucket[v.kind || 'unknown']++;
+            bucket.total++;
+          }
         }
-        const maxC = Math.max(1, ...counts.values());
+        const maxC = Math.max(1, ...[...counts.values()].map((b) => b.total));
         const W = 480, H = 124, padB = 20, padT = 16;
         const bw = (W - 12) / days.length;
+        const usableH = H - padT - padB;
         const bars = days.map((d, i) => {
-          const c = counts.get(d.key);
-          const h = (c / maxC) * (H - padT - padB);
+          const b = counts.get(d.key);
           const bx = 6 + i * bw + 5;
-          const by = H - padB - h;
+          const barW = bw - 10;
+          const tip = `${b.total} passage(s) : ${b.normal} normal, ${b.short} rapide, ${b.long} long`;
+          let curY = H - padB;
+          const segs = [];
+          const parts = [
+            { n: b.normal + b.unknown, color: 'var(--cat-normal)' },
+            { n: b.short, color: 'var(--cat-short)' },
+            { n: b.long, color: 'var(--cat-long)' },
+          ];
+          if (!b.total) {
+            segs.push(`<rect x="${bx.toFixed(1)}" y="${(H - padB - 2).toFixed(1)}" width="${barW.toFixed(1)}" height="2" rx="1" fill="var(--border)"/>`);
+          } else {
+            for (const p of parts) {
+              if (!p.n) continue;
+              const h = Math.max(2, (p.n / maxC) * usableH);
+              curY -= h;
+              segs.push(`<rect x="${bx.toFixed(1)}" y="${curY.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${p.color}"><title>${tip}</title></rect>`);
+            }
+          }
           return `
-            <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${(bw - 10).toFixed(1)}" height="${Math.max(2, h).toFixed(1)}" rx="3" fill="${c ? 'var(--chart)' : 'var(--border)'}"/>
-            ${c ? `<text x="${(bx + (bw-10)/2).toFixed(1)}" y="${(by - 5).toFixed(1)}" text-anchor="middle" fill="var(--muted)" font-size="10">${c}</text>` : ''}
-            <text x="${(bx + (bw-10)/2).toFixed(1)}" y="${H - 4}" text-anchor="middle" fill="var(--muted)" font-size="10">${d.label}</text>`;
+            ${segs.join('')}
+            ${b.total ? `<text x="${(bx + barW / 2).toFixed(1)}" y="${(curY - 5).toFixed(1)}" text-anchor="middle" fill="var(--muted)" font-size="10">${b.total}</text>` : ''}
+            <text x="${(bx + barW / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" fill="var(--muted)" font-size="10">${d.label}</text>`;
         }).join('');
-        wrap.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}">${bars}</svg>`;
-      } else {
+        wrap.innerHTML = `
+          <svg class="chart" viewBox="0 0 ${W} ${H}">${bars}</svg>
+          <div class="chart-legend">
+            <span><i style="background:var(--cat-short)"></i>Retour rapide</span>
+            <span><i style="background:var(--cat-normal)"></i>Passage normal</span>
+            <span><i style="background:var(--cat-long)"></i>Très long</span>
+          </div>`;
+      } else if (chartKind === 'hourly') {
         title.textContent = 'Habitudes horaires (0 h – 23 h)';
-        sub.textContent = stats.avgDurationS ? `Durée moy. : ${stats.avgDurationS} s` : '';
+        sub.textContent = stats.avgDurationS ? `Durée moy. : ${fmtDur(stats.avgDurationS)}` : '';
         const hourly = stats.hourly || new Array(24).fill(0);
-        const maxH = Math.max(1, ...hourly);
+        const hFeed = stats.hourlyFeedings || new Array(24).fill(0);
+        const hasFeeds = hFeed.some((n) => n > 0);
+        const maxH = Math.max(1, ...hourly, ...(hasFeeds ? hFeed : [0]));
         const W = 480, H = 124, padB = 20, padT = 14;
         const bw = (W - 8) / 24;
+        const usableH = H - padT - padB;
         const bars = hourly.map((c, hr) => {
-          const h = (c / maxH) * (H - padT - padB);
-          const bx = 4 + hr * bw + 3;
-          const by = H - padB - h;
+          const f = hFeed[hr] || 0;
+          const bx = 4 + hr * bw + 2;
           const showLbl = hr % 3 === 0;
+          const tip = hasFeeds ? `${hr}h : ${c} passage(s), ${f} repas` : `${hr}h : ${c} passage(s)`;
+          if (hasFeeds) {
+            const subW = (bw - 5) / 2;
+            const hv = (c / maxH) * usableH;
+            const hf = (f / maxH) * usableH;
+            return `
+              <rect x="${bx.toFixed(1)}" y="${(H - padB - Math.max(2, hv)).toFixed(1)}" width="${subW.toFixed(1)}" height="${Math.max(2, hv).toFixed(1)}" rx="2" fill="${c ? 'var(--chart)' : 'var(--border)'}"><title>${tip}</title></rect>
+              ${f ? `<rect x="${(bx + subW + 1).toFixed(1)}" y="${(H - padB - Math.max(2, hf)).toFixed(1)}" width="${subW.toFixed(1)}" height="${Math.max(2, hf).toFixed(1)}" rx="2" fill="var(--feed)"><title>${tip}</title></rect>` : ''}
+              ${showLbl ? `<text x="${(bx + (bw - 4) / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" fill="var(--muted)" font-size="9.5">${hr}h</text>` : ''}`;
+          }
+          const h = (c / maxH) * usableH;
           return `
-            <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${(bw - 6).toFixed(1)}" height="${Math.max(2, h).toFixed(1)}" rx="2.5" fill="${c ? 'var(--chart)' : 'var(--border)'}"><title>${hr}h : ${c} passage(s)</title></rect>
-            ${showLbl ? `<text x="${(bx + (bw-6)/2).toFixed(1)}" y="${H - 4}" text-anchor="middle" fill="var(--muted)" font-size="9.5">${hr}h</text>` : ''}`;
+            <rect x="${(bx + 1).toFixed(1)}" y="${(H - padB - Math.max(2, h)).toFixed(1)}" width="${(bw - 6).toFixed(1)}" height="${Math.max(2, h).toFixed(1)}" rx="2.5" fill="${c ? 'var(--chart)' : 'var(--border)'}"><title>${tip}</title></rect>
+            ${showLbl ? `<text x="${(bx + (bw - 4) / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" fill="var(--muted)" font-size="9.5">${hr}h</text>` : ''}`;
         }).join('');
-        wrap.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}">${bars}</svg>`;
+        wrap.innerHTML = `
+          <svg class="chart" viewBox="0 0 ${W} ${H}">${bars}</svg>
+          ${hasFeeds ? `<div class="chart-legend"><span><i style="background:var(--chart)"></i>Passages litière</span><span><i style="background:var(--feed)"></i>Repas donnés</span></div>` : ''}`;
+      } else {
+        title.textContent = 'Corrélation repas → litière';
+        const corr = stats.feedingCorrelation || { sampleCount: 0, buckets: [] };
+        const recent = (stats.feedings || []).slice(0, 5);
+        if (corr.sampleCount > 0) {
+          sub.textContent = `Médiane : ${fmtDelayMin(corr.medianDelayMin)} · Moy. : ${fmtDelayMin(corr.avgDelayMin)}`;
+        } else {
+          sub.textContent = recent.length ? `${recent.length} repas · en attente de passages` : '';
+        }
+
+        let chartHtml;
+        if (!corr.sampleCount) {
+          chartHtml = '<div class="empty">Clique sur « J\'ai nourri » après les repas pour voir au bout de combien de temps Update passe à la litière.</div>';
+        } else {
+          const buckets = corr.buckets;
+          const maxB = Math.max(1, ...buckets.map((b) => b.count));
+          const W = 480, H = 124, padB = 22, padT = 18;
+          const bw = (W - 16) / buckets.length;
+          const bars = buckets.map((b, i) => {
+            const h = (b.count / maxB) * (H - padT - padB);
+            const bx = 8 + i * bw + 10;
+            const barW = bw - 20;
+            const by = H - padB - h;
+            return `
+              <rect x="${bx.toFixed(1)}" y="${(b.count ? by : H - padB - 2).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, h).toFixed(1)}" rx="4" fill="${b.count ? 'var(--feed)' : 'var(--border)'}"><title>${b.label} : ${b.count} passage(s)</title></rect>
+              ${b.count ? `<text x="${(bx + barW / 2).toFixed(1)}" y="${(by - 5).toFixed(1)}" text-anchor="middle" fill="var(--muted)" font-size="10.5">${b.count}</text>` : ''}
+              <text x="${(bx + barW / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" fill="var(--muted)" font-size="10">${b.label}</text>`;
+          }).join('');
+          chartHtml = `<svg class="chart" viewBox="0 0 ${W} ${H}">${bars}</svg>
+            <div class="chart-legend"><span><i style="background:var(--feed)"></i>Délai avant le 1er vrai passage (${corr.sampleCount} repas corrélés)</span></div>`;
+        }
+
+        const recentHtml = recent.length
+          ? `<div class="recent-feeds">
+              <div class="recent-feeds-head">Derniers repas enregistrés</div>
+              ${recent.map((f) => {
+                const dt = new Date(f.ts).toLocaleString('fr-FR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+                return `<div class="feed-row"><span>${dt} <span class="muted">(${fmtAgo(f.ts)})</span></span><button class="btn-icon-del" title="Supprimer ce repas" aria-label="Supprimer ce repas" onclick="deleteFeeding(${f.id})">×</button></div>`;
+              }).join('')}
+            </div>`
+          : '';
+        wrap.innerHTML = chartHtml + recentHtml;
       }
     }
 
@@ -833,12 +1076,39 @@
       lastStats = stats;
       document.getElementById('kpiToday').textContent = stats.todayCount;
       const lv = stats.lastVisit;
-      document.getElementById('kpiWeight').innerHTML = lv && lv.weight_g
-        ? `${(lv.weight_g / 1000).toFixed(2)}<span class="unit">kg</span>`
+      const wDisplay = stats.lastValidWeight || (lv && !lv.weightOutlier ? lv.weight_g : null);
+      document.getElementById('kpiWeight').innerHTML = wDisplay
+        ? `${(wDisplay / 1000).toFixed(2).replace('.', ',')}<span class="unit">kg</span>`
         : '—';
-      document.getElementById('kpiDur').innerHTML = lv && lv.duration_s
-        ? `${lv.duration_s}<span class="unit">s</span>`
-        : '—';
+
+      const durEl = document.getElementById('kpiDur');
+      const durLblEl = document.getElementById('kpiDurLbl');
+      if (lv && lv.duration_s) {
+        durEl.textContent = fmtDur(lv.duration_s);
+        const cat = visitCategoryMeta(lv, stats.thresholds);
+        durLblEl.textContent = cat ? cat.label : 'Dernière durée';
+        durEl.style.color = cat
+          ? (cat.cls === 'short' ? 'var(--cat-short)' : cat.cls === 'normal' ? 'var(--cat-normal)' : cat.cls === 'very-long' ? 'var(--danger)' : 'var(--cat-long)')
+          : '';
+      } else {
+        durEl.textContent = '—';
+        durEl.style.color = '';
+        durLblEl.textContent = 'Dernière durée';
+      }
+
+      // Feeding summary card
+      const lf = stats.lastFeeding;
+      const feedMeta = document.getElementById('feedMeta');
+      const undoBtn = document.getElementById('btnFeedUndo');
+      if (lf) {
+        const hhmm = new Date(lf.ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        const todayTxt = stats.todayFeedings ? ` · ${stats.todayFeedings} aujourd'hui` : '';
+        feedMeta.textContent = `Dernier à ${hhmm} (${fmtAgo(lf.ts)})${todayTxt}`;
+        undoBtn.style.display = (Date.now() - lf.ts) < 10 * 60_000 ? '' : 'none';
+      } else {
+        feedMeta.textContent = 'Aucun repas enregistré';
+        undoBtn.style.display = 'none';
+      }
 
       // Health warnings banner
       const hb = document.getElementById('healthBanner');
@@ -866,9 +1136,24 @@
       }
       ul.innerHTML = stats.visits.slice(0, 15).map((v) => {
         const dt = new Date(v.ts).toLocaleString('fr-FR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
-        const w = v.weight_g ? `${(v.weight_g / 1000).toFixed(2)} kg` : '—';
-        const dur = v.duration_s ? `${v.duration_s} s` : '—';
-        return `<li><span><strong>${w}</strong> <span class="muted">· ${dur}</span></span><span class="muted">${dt}</span></li>`;
+        const wHtml = v.weight_g && !v.weightOutlier
+          ? `<strong>${(v.weight_g / 1000).toFixed(2).replace('.', ',')} kg</strong>`
+          : (v.weightOutlier
+            ? `<span class="outlier-mark" title="Pesée aberrante ignorée (${(v.weight_g / 1000).toFixed(2).replace('.', ',')} kg)">—</span>`
+            : `<span class="muted">—</span>`);
+        const dur = fmtDur(v.duration_s);
+        const cat = visitCategoryMeta(v, stats.thresholds);
+        const badgeHtml = cat ? `<span class="badge ${cat.cls}">${cat.label}</span>` : '';
+        const mealHtml = v.sinceFeedingMin != null
+          ? `<span class="feed-tag">${fmtDelayMin(v.sinceFeedingMin)} après repas</span>`
+          : '';
+        return `<li>
+          <div class="visit-main">
+            <div class="visit-top">${wHtml} <span class="muted">· ${dur}</span></div>
+            ${(badgeHtml || mealHtml) ? `<div class="visit-sub">${badgeHtml}${mealHtml}</div>` : ''}
+          </div>
+          <span class="muted">${dt}</span>
+        </li>`;
       }).join('');
     }
 
